@@ -1,9 +1,9 @@
-/* The page: playing, editing, saving. Needs THREE, solver.js and scene.js. */
+/* The page: playing, editing, saving. Needs THREE, solver.js, library.js and scene.js. */
 {
 const $=i=>document.getElementById(i);let gl;
 try{gl=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true})}catch(e){$('err').hidden=false}
 if(gl){
-const{solve,label,clean,simplify,V,clamp}=Solver,copy=o=>JSON.parse(JSON.stringify(o)),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const{solve,label,clean,simplify,V,clamp}=Solver,copy=o=>JSON.parse(JSON.stringify(o)),{esc,parse,thumb}=Library;
 gl.shadowMap.enabled=true;gl.shadowMap.type=THREE.PCFSoftShadowMap;gl.shadowMap.autoUpdate=false;
 const stage=$('stage'),FIRST='across-back-shoot';
 /* Shown until saved exercises arrive, or when there are none. */
@@ -15,7 +15,7 @@ const EXAMPLE={name:'Across, back and shoot',notes:'',goalie:true,full:false,nex
 
 let ex=copy(EXAMPLE),S=solve(ex),id=FIRST,rev=null;            // the open exercise
 let mode='view',t=0,speed=.5,playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,azim=0,last=0;
-let sel=-1,who=0,tool=null,redraw=-1,dot=-1,mir=null,cone=-1,coneColor=0,together=false,draft=[],dirty=false,undo=[],redo=[],touched=false;
+let sel=-1,who=0,tool=null,redraw=-1,dot=-1,mir=null,cone=-1,coneColor=0,together=false,draft=[],dirty=false,undo=[],redo=[],touched=false,turns=false;
 const editing=()=>mode==='edit';
 
 /* ---------- Drawing ---------- */
@@ -23,7 +23,7 @@ function draw(){
   if(mode==='lib')return;
   const W=stage.clientWidth,H=stage.clientHeight,r=Math.min(devicePixelRatio||1,2),z=gl.getSize(new THREE.Vector2());if(!W||!H)return;
   if(z.x!==W||z.y!==H||gl.getPixelRatio()!==r){gl.setPixelRatio(r);gl.setSize(W,H)}
-  Scene3D.set(t,editing()?{sel,marks:tool==='mirror'?mir.rows.flatMap(i=>ex.rows[i].players):[who],spot:tool==='cone'&&ex.cones[cone]}:null,coming());Scene3D.aim(W/H,azim);gl.shadowMap.needsUpdate=true;gl.render(Scene3D.scene,Scene3D.cam);
+  Scene3D.set(t,editing()?{sel,marks:tool==='mirror'?mir.rows.flatMap(i=>ex.rows[i].players):[who],spot:tool==='cone'&&ex.cones[cone]}:null,coming(),rotating());Scene3D.aim(W/H,azim);gl.shadowMap.needsUpdate=true;gl.render(Scene3D.scene,Scene3D.cam);
   $('seek').value=t/S.END*1000;for(const u of $('steps').querySelectorAll('u'))u.style.left=t/S.END*100+'%';
   [...$('steps').children].forEach((li,i)=>{const o=S.info[i];li.classList.toggle('on',!!o&&!editing()&&t>=o.t0&&t<=o.t1)});
   $('now').textContent=hint()}
@@ -32,10 +32,13 @@ const starters=()=>S.starters;
 /* With "Next actions only" on: the steps to draw now, being the next few that involve the chosen starting player. */
 function coming(){if(!ex.next||editing()&&!playing)return null;const all=starters(),who=ex.nextBy<0?all:all.includes(ex.nextBy)?[ex.nextBy]:all.slice(0,1),show=new Set();
   for(const n of who)S.info.map((o,i)=>({o,i})).filter(({o,i})=>o&&(ex.steps[i].by===n||ex.steps[i].to===n)&&t<=o.t1+.05).slice(0,ex.next).forEach(x=>show.add(x.i));return show}
+/* Rotation arrows take the place of the action lines while they are shown. */
+const rotating=()=>tool==='rotate'||turns&&(!editing()||playing)&&ex.rows.some(r=>r.to!=null);
 function hint(){
   if(editing()&&!playing){
     if(tool==='pass')return`Tap the player who gets the pass from Player ${who}`;
     if(tool==='cone')return cone>=0?'Drag the cone to move it, or tap the rink to add another':'Tap the rink to place a cone';
+    if(tool==='rotate')return'Choose where each row goes when they are done';
     if(tool==='mirror')return'Tap a player to pick or drop their row';
     if(tool)return draft.length?'Tap more points, or press Finish':`Draw Player ${who}'s run, or tap points along it`;
     if(who){const h=holdersAt();return h.length&&!h.includes(who)?`Player ${who} doesn't have a ball here, so a pass, shot or run with ball uses a new one.`:`Player ${who}. Choose what happens next.`}
@@ -59,25 +62,28 @@ const cursorTime=()=>{const o=S.info[cursor()-1];return!ex.steps.length?0:redraw
 
 /* Re-solve after any change. light = while dragging, skip the lists. */
 const base=()=>redraw>=0&&S.info[redraw]?S.info[redraw].pts[0]:S.posAt(S.P[who],t);
-function refresh(light){if(!tool)redraw=-1;if(tool!=='mirror')mir=null;if(tool!=='cone'||cone>=ex.cones.length)cone=-1;S=solve(ex);S.still=editing()&&!playing;Scene3D.load(S,ex);if(editing()&&!playing)t=cursorTime();t=Math.min(t,S.END);
+function refresh(light){if(!tool)redraw=-1;if(tool!=='mirror')mir=null;if(tool!=='cone'||cone>=ex.cones.length)cone=-1;S=solve(ex);S.still=editing()&&!playing;Scene3D.load(S,ex);Scene3D.turns(Solver.rotation(ex));if(editing()&&!playing)t=cursorTime();t=Math.min(t,S.END);
   const h=editing()&&!tool&&sel>=0&&ex.steps[sel]?.path;if(!h||dot>=h.length)dot=-1;Scene3D.dots(h||[],dot);Scene3D.draft(tool&&tool!=='pass'&&draft.length?[base(),...draft.map(p=>V(...p))]:null,tool==='carry');
   if(!light)panels();draw()}
 
 /* ---------- Buttons and lists ---------- */
 const B=(a,text,o={})=>`<button data-a="${a}"${o.cls?` class="${o.cls}"`:''}${o.on!=null?` aria-pressed="${!!o.on}"`:''}${o.off?' disabled':''}>${text}</button>`;
+const HOME=window.claude?'':'<a class="btn" href="index.html">Training days</a>';
 function panels(){
   const lib=mode==='lib',ed=editing();
   $('player').hidden=lib;$('lib').hidden=!lib;$('title').hidden=!ed;$('h1').hidden=ed;$('tools').hidden=!ed;$('notesBox').hidden=!ed;stage.classList.toggle('edit',ed);
   $('h1').textContent=lib?'All exercises':ex.name;if($('title')!==document.activeElement)$('title').value=ex.name;if($('notesIn')!==document.activeElement)$('notesIn').value=ex.notes;
   $('notes').textContent=ed?'':ex.notes;$('notes').hidden=ed||!ex.notes;
-  $('acts').innerHTML=lib?B('back','Back to exercise'):ed?B('undo','Undo',{off:!undo.length})+B('redo','Redo',{off:!redo.length})+B('close','Close')+B('save',saving?'Saving':'Save',{cls:'main',off:saving||!dirty&&!!rev}):B('lib','All exercises')+B('copy','Make a copy')+B('edit','Edit',{cls:'main'});
+  $('acts').innerHTML=lib?HOME+B('back','Back to exercise'):ed?B('undo','Undo',{off:!undo.length})+B('redo','Redo',{off:!redo.length})+B('close','Close')+B('save',saving?'Saving':'Save',{cls:'main',off:saving||!dirty&&!!rev}):HOME+B('lib','All exercises')+B('copy','Make a copy')+B('edit','Edit',{cls:'main'});
   $('play').textContent=playing?'Pause':'Play';for(const b of $('speed').children)b.setAttribute('aria-pressed',+b.dataset.v===speed);
   const ss=starters(),two=ss.length>1;$('nextOn').setAttribute('aria-pressed',!!ex.next);$('nextMore').hidden=!ex.next;$('nextN').textContent=ex.next;$('nextWord').textContent=ex.next===1?'action':'actions';
   $('nextBy').hidden=!two;$('nextBy').innerHTML=ss.map(n=>`<option value="${n}">Player ${n}</option>`).join('')+'<option value="-1">All who start</option>';$('nextBy').value=ex.nextBy<0?-1:ss.includes(ex.nextBy)?ex.nextBy:ss[0];
   if(ed){const h=holdersAt(),p=S.P[who],before=S.info[cursor()-1];if(!p||!before||held(before,who))together=false;
-    $('tools').innerHTML=tool==='mirror'?mirrorPanel():tool==='cone'?conePanel():tool==='pass'?B('cancel','Cancel'):tool?B('finish','Finish',{cls:'main',off:!draft.length})+B('unpoint','Remove last point',{off:!draft.length})+B('cancel','Cancel'):
+    $('tools').innerHTML=tool==='mirror'?mirrorPanel():tool==='rotate'?rotatePanel():tool==='cone'?conePanel():tool==='pass'?B('cancel','Cancel'):tool?B('finish','Finish',{cls:'main',off:!draft.length})+B('unpoint','Remove last point',{off:!draft.length})+B('cancel','Cancel'):
       p?`<b>Player ${who}</b>`+B('pass','Pass',{off:Object.keys(S.P).length<2})+(h.includes(who)?'':B('run','Run'))+B('carry','Run with ball')+B('shoot','Shoot')+(before&&!held(before,who)?B('together','Same time as step before',{on:together}):'')+'<hr>'+B('addp','Add player to row')+B('delp','Remove player')+B('turn','Turn row')+B('mirror','Mirror row')
-      :(sel>=0&&ex.steps[sel].path?B('adddot','Add dot',{off:ex.steps[sel].path.length>=30})+B('deldot','Remove dot',{off:dot<0||ex.steps[sel].path.length<2})+'<hr>':'')+B('mirror','Mirror rows',{off:!ex.steps.length})+B('addrow','Add a row')+B('cones','Cones')+B('goalie','Goalkeeper',{on:ex.goalie})+B('full','Whole rink',{on:ex.full})+(id&&rev?B('delete',armed==='delete'?'Tap again to delete':'Delete exercise'):'')}
+      :(sel>=0&&ex.steps[sel].path?B('adddot','Add dot',{off:ex.steps[sel].path.length>=30})+B('deldot','Remove dot',{off:dot<0||ex.steps[sel].path.length<2})+'<hr>':'')+B('mirror','Mirror rows',{off:!ex.steps.length})+B('addrow','Add a row')+B('cones','Cones')+B('rotate','Player rotation',{off:!ex.rows.length})+B('goalie','Goalkeeper',{on:ex.goalie})+B('full','Whole rink',{on:ex.full})+(id&&rev?B('delete',armed==='delete'?'Tap again to delete':'Delete exercise'):'')}
+  const rot=ex.rows.some(r=>r.to!=null);$('turns').hidden=!rot||ed&&!playing;$('turns').setAttribute('aria-pressed',turns);$('rotation').hidden=!rot||tool==='rotate';
+  $('rotList').innerHTML=ex.rows.map((r,i)=>r.to==null?'':`<li>${rowName(i)} <span>${r.to===i?'go to the back of their own row':'go to the row with '+rowName(r.to)}</span></li>`).join('');
   $('steps').innerHTML=ex.steps.map((s,i)=>{const o=S.info[i],on=ed&&sel===i;
     return`<li class="${on?'sel':''}"><button data-i="${i}"${ed?` aria-pressed="${on}"`:''}><span>${esc(label(ex,S,i))}${o?.fresh?`<em>${s.with?'Same time as the step before, with its own ball':'Starts with a new ball'}</em>`:''}</span><span class="track">${o?`<i class="${o.act==='run'||o.act==='carry'?'':o.act==='shoot'?'shot':'ball'}" style="left:${o.t0/S.END*100}%;width:${(o.t1-o.t0)/S.END*100}%"></i>`:''}<u></u></span></button>`+
       (on?`<div class="more"><input type="text" id="words" maxlength="160" aria-label="Your own words for this step" placeholder="Describe this step in your own words" value="${esc(s.text||'')}">`+
@@ -91,7 +97,7 @@ function change(f){remember();playing=false;f();say();refresh()}
 function insert(step){const at=cursor();let k=at-1;
   if(together){if(step.act!=='run')step.with=true}else for(let j=at-1;j>=0;j--)if(ex.steps[j].by===step.by||ex.steps[j].to===step.by){k=j;break} // carry on in the lane this player is in
   if(laneOf(k))step.lane=laneOf(k);together=false;change(()=>{ex.steps.splice(at,0,step);sel=at===ex.steps.length-1?-1:at;tool=null;draft=[]});}
-const swap=(from,to)=>{if(!from.length)return;to.push(JSON.stringify(ex));ex=JSON.parse(from.pop());dirty=true;sel=Math.min(sel,ex.steps.length-1);if(!ex.rows.some(r=>r.players.includes(who)))who=0;tool=tool==='cone'?tool:null;draft=[];playing=false;refresh()};
+const swap=(from,to)=>{if(!from.length)return;to.push(JSON.stringify(ex));ex=JSON.parse(from.pop());dirty=true;sel=Math.min(sel,ex.steps.length-1);if(!ex.rows.some(r=>r.players.includes(who)))who=0;tool=tool==='cone'||tool==='rotate'?tool:null;draft=[];playing=false;refresh()};
 const rowOf=n=>ex.rows.find(r=>r.players.includes(n));
 const free=()=>{let n=1;while(rowOf(n))n++;return n};
 /* Where each dot sits along the drawn line, as an index into its points. */
@@ -114,6 +120,16 @@ $('tools').addEventListener('click',e=>{const b=e.target.closest('[data-row],[da
   if(d.cones){mir.cones=!mir.cones;refresh()}else if(d.row)toggleRow(+d.row);else{if(d.kind){mir.kind=d.kind;mir.after=null}else mir.after=d.late==='1';refresh()}});
 function toggleRow(i){mir.rows=mir.rows.includes(i)?mir.rows.filter(r=>r!==i):[...mir.rows,i].sort();mir.after=null;refresh()}
 
+/* ---------- Player rotation ---------- */
+const dotOf=i=>`<span class="dot" style="background:${Scene3D.rowHex(i)}"></span>`,playersOf=i=>{const l=ex.rows[i].players;return(l.length>1?'Players ':'Player ')+l.join(', ')},rowName=i=>`<b>${dotOf(i)}${playersOf(i)}</b>`;
+function rotatePanel(){const some=ex.rows.some(r=>r.to!=null);
+  return`<div class="mir rot">${ex.rows.map((r,i)=>`<label for="to${i}">${dotOf(i)}${playersOf(i)} go to</label><select id="to${i}" data-to="${i}"><option value="">Not set</option>${ex.rows.map((_,k)=>`<option value="${k}"${r.to===k?' selected':''}>${k===i?'Back of their own row':'Row with '+playersOf(k)}</option>`).join('')}</select>`).join('')}
+    <div>${ex.rows.length===2?B('circle','Swap rows'):ex.rows.length>2?B('circle','All clockwise')+B('circleBack','All anticlockwise'):''}${B('norotate','Clear',{off:!some})}${B('cancel','Done',{cls:'main'})}</div></div>`}
+$('tools').addEventListener('change',e=>{const i=e.target.dataset.to;if(i==null)return;const v=e.target.value;change(()=>{if(v==='')delete ex.rows[i].to;else ex.rows[i].to=+v});$('to'+i)?.focus()});
+/* Every row moves on to the next one around the rink, as seen from above. */
+function circle(way){const n=ex.rows.length,mid=k=>ex.rows.reduce((a,r)=>a+r[k],0)/n,x=mid('x'),z=mid('z'),ring=ex.rows.map((r,i)=>({i,a:Math.atan2(r.z-z,r.x-x)})).sort((a,b)=>a.a-b.a);
+  change(()=>ring.forEach((q,k)=>ex.rows[q.i].to=ring[(k+way+n)%n].i))}
+
 /* ---------- Cones ---------- */
 const COLOURS=['Orange','Yellow','Green','Pink'];
 function conePanel(){const c=ex.cones[cone]?.c??coneColor;return'<b>Cones</b>'+COLOURS.map((n,i)=>`<button data-cone="${i}" aria-pressed="${c===i}"><span class="dot" style="background:${Scene3D.CONES[i]}"></span>${n}</button>`).join('')+'<hr>'+B('delcone','Remove cone',{off:cone<0})+B('cancel','Done',{cls:'main'})}
@@ -121,7 +137,7 @@ $('tools').addEventListener('click',e=>{const b=e.target.closest('[data-cone]');
 
 let armed=null,armT;const arm=(k,f)=>{if(armed===k){armed=null;f()}else{armed=k;clearTimeout(armT);armT=setTimeout(()=>{armed=null;panels()},4000);panels()}};
 const act={
-  lib(){mode='lib';playing=false;say(storeNote());panels()},back(){mode='view';say();refresh()},
+  lib(){mode='lib';playing=false;say(storeNote());panels()},back(){mode='view';say();if(rev)history.replaceState(null,'','#'+id);refresh()},
   edit(){mode='edit';playing=false;sel=-1;who=0;undo=[];redo=[];const o=items.get(id)?.ex;dirty=!!o&&(o.next!==ex.next||o.nextBy!==ex.nextBy);say();refresh()},
   copy(){ex=copy(ex);ex.name=(ex.name+' (copy)').slice(0,80);id=null;rev=null;act.edit();dirty=true;touched=true;say('This is a copy. The original stays as it is.');panels()},
   close(){if(dirty&&armed!=='close'){armed='close';say('You have unsaved changes. Press Close again to drop them.');return}
@@ -129,6 +145,7 @@ const act={
   undo:()=>swap(undo,redo),redo:()=>swap(redo,undo),save,
   pass(){tool='pass';refresh()},run(){tool='run';draft=[];refresh()},carry(){tool='carry';draft=[];refresh()},
   cones(){tool='cone';cone=-1;sel=-1;who=0;say();refresh()},delcone(){if(cone>=0)change(()=>{ex.cones.splice(cone,1);cone=-1})},
+  rotate(){tool='rotate';sel=-1;who=0;draft=[];say();refresh()},circle:()=>circle(1),circleBack:()=>circle(-1),norotate:()=>change(()=>ex.rows.forEach(r=>delete r.to)),
   mirror(){const i=ex.rows.indexOf(rowOf(who||starters()[0]));tool='mirror';mir={rows:i<0?[]:[i],kind:'x',after:null,cones:true};sel=-1;who=0;refresh()},
   domirror(){const p=mirrorPlan();change(()=>{ex=p.ex;tool=null;sel=-1;who=0});say(`Mirrored ${p.count} step${p.count===1?'':'s'}. Player ${p.starter} now does the same as Player ${p.from}.`)},
   adddot(){const o=S.info[sel],p=ex.steps[sel].path;if(!o)return;const at=marksOn(o.pts,p),ends=[0,...at];let g=0;for(let k=1;k<at.length;k++)if(ends[k+1]-ends[k]>ends[g+1]-ends[g])g=k;addDot(Math.round((ends[g]+ends[g+1])/2))},
@@ -137,7 +154,7 @@ const act={
   shoot:()=>insert({by:who,act:'shoot'}),finish:commitRun,
   unpoint(){draft.pop();refresh()},cancel(){tool=null;draft=[];refresh()},
   addp:()=>change(()=>rowOf(who).players.push(free())),
-  delp(){const n=ex.steps.filter(s=>s.by===who||s.to===who).length,w=who;change(()=>{const r=rowOf(w);r.players=r.players.filter(p=>p!==w);ex.rows=ex.rows.filter(r=>r.players.length);ex.steps=ex.steps.filter(s=>s.by!==w&&s.to!==w);who=0;sel=-1});
+  delp(){const n=ex.steps.filter(s=>s.by===who||s.to===who).length,w=who;change(()=>{const r=rowOf(w);r.players=r.players.filter(p=>p!==w);ex.rows=Solver.prune(ex.rows);ex.steps=ex.steps.filter(s=>s.by!==w&&s.to!==w);who=0;sel=-1});
     say(`Removed Player ${w}`+(n?` and ${n} step${n>1?'s':''} they were part of.`:'.')+' Undo brings them back.')},
   turn:()=>change(()=>{const r=rowOf(who);[r.dx,r.dz]=[-r.dz||0,r.dx||0]}),
   addrow(){const s=[[-8.5,0],[8.5,0],[0,0],[-4,0],[4,0],[-8.5,-16.5,1],[8.5,-16.5,1]].find(([x,z])=>!ex.rows.some(r=>Math.hypot(r.x-x,r.z-z)<1.5))||[0,-6];
@@ -172,6 +189,7 @@ const coneAt=(m,d)=>{let best=-1;ex.cones.forEach((c,i)=>{const k=dist(screen(c.
 const lineAt=m=>{const o=sel>=0&&ex.steps[sel]?.path&&S.info[sel];if(!o)return-1;let best=-1,d=13;o.pts.forEach((q,i)=>{const k=dist(screen(q.x,0,q.z),m);if(k<d&&i){d=k;best=i}});return best};
 stage.onpointerdown=e=>{if(drag||e.button)return;stage.setPointerCapture(e.pointerId);const m=at(e);drag={m,id:e.pointerId,kind:'turn',a:azim,moved:false};if(!editing())return;
   if(playing){playing=false;refresh()}
+  if(tool==='rotate')return;
   if(tool==='pass'||tool==='mirror'){drag.kind='pick';return}
   if(tool==='cone')return Object.assign(drag,{kind:'cone',c:coneAt(m,24)});
   if(tool){drag.kind='draw';drag.pts=[floorAt(m)];return}
@@ -207,14 +225,13 @@ $('speed').onclick=e=>{const b=e.target.closest('button');if(b){speed=+b.dataset
 const setNext=f=>{touched=true;if(editing()){remember();f()}else f();panels();draw()};
 $('nextOn').onclick=()=>{setNext(()=>ex.next=ex.next?0:2);if(editing()&&ex.next&&!playing)say('Press Play to see it. All lines stay visible while you edit.')};
 $('nextLess').onclick=()=>setNext(()=>ex.next=Math.max(1,ex.next-1));$('nextPlus').onclick=()=>setNext(()=>ex.next=Math.min(20,ex.next+1));
+$('turns').onclick=()=>{turns=!turns;panels();draw()};
 $('nextBy').onchange=e=>setNext(()=>ex.nextBy=+e.target.value);
 function tick(n){const d=Math.min(.1,(n-last)/1000);last=n;if(playing&&mode!=='lib'){t+=d*speed;if(t>=S.END)t=0;draw()}requestAnimationFrame(tick)}
 
 /* ---------- Saved exercises: shared with everyone who can open the page, or this browser only ---------- */
 const items=new Map();let db=null,where='wait',saving=false; // where: wait | shared | local
-const KEY='floorball-exercises',parse=d=>{try{return{ex:clean(JSON.parse(d.json)),rev:String(d.rev||'')}}catch(e){return null}};
 const storeNote=()=>where==='local'?'Your changes are saved in this browser only.':where==='wait'?'Loading saved exercises':'';
-const readLocal=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}};
 function use(i,o){id=i;ex=copy(o.ex);rev=o.rev||null;sel=-1;who=0;tool=null;draft=[];dirty=false;undo=[];redo=[];t=0}
 function show(i){const o=items.get(i)||(i===FIRST&&{ex:EXAMPLE});if(!o)return false;use(i,o);mode='view';playing=!matchMedia('(prefers-reduced-motion:reduce)').matches;say();history.replaceState(null,'','#'+i);refresh();return true}
 function arrived(){ // the list changed
@@ -222,10 +239,8 @@ function arrived(){ // the list changed
   if(editing())return;const want=location.hash.slice(1);
   if(!touched&&want&&want!==id&&items.has(want)){show(want);return}
   const o=items.get(id);if(o&&o.rev!==rev){const keep=t;use(id,o);t=keep;refresh()}}
-/* On a plain website: the exercises that ship with the site (exercises.json, if there is one), with this browser's own changes on top. null marks a deleted one. */
-async function local(){let built={};try{const r=await fetch('exercises.json',{cache:'no-cache'});if(r.ok)built=await r.json()}catch(e){}
-  for(const[i,d]of Object.entries({...built,...readLocal()})){const o=d&&parse(d);if(o)items.set(i,o)}
-  where='local';arrived();if(!touched&&!items.has(id)&&items.size)show([...items.keys()][0])}
+async function local(){for(const[i,o]of await Library.load())items.set(i,o);
+  where='local';arrived();const first=items.keys().next().value;if(!touched&&!items.has(id)&&first){if(mode==='lib')use(first,items.get(first));else show(first)}}
 async function connect(){
   let done=false;const late=setTimeout(()=>{if(!done&&mode==='lib')say('Saved exercises are taking a while to load. Still trying.')},10000);
   try{db=await window.claude?.use?.('db')}catch(e){}
@@ -238,29 +253,27 @@ async function save(){
   const there=items.get(id);if(there&&there.rev!==rev&&armed!=='save'){armed='save';say('Someone else changed this exercise after you opened it. Press Save again to replace their version.');return}
   armed=null;const key=id||'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),r=Math.random().toString(36).slice(2),sent=JSON.stringify(ex),d={name:ex.name,json:sent,rev:r,updated:new Date().toISOString()};
   saving=true;panels();
-  try{if(where==='local'){const all=readLocal();all[key]=d;localStorage.setItem(KEY,JSON.stringify(all))}else await db.doc('exercises/'+key).set(d);
+  try{if(where==='local')Library.writeLocal(key,d);else await db.doc('exercises/'+key).set(d);
     items.set(key,{ex:clean(JSON.parse(sent)),rev:r});id=key;rev=r;dirty=JSON.stringify(ex)!==sent;history.replaceState(null,'','#'+key);
     say(where==='local'?'Saved in this browser.':'Saved. Everyone who can open this page can see it.')}
   catch(e){say(e?.code==='invalid_argument'?'You can view exercises here but not save them. Ask the owner to make you a Contributor.':e?.code==='quota_exceeded'?'Storage is full. Delete an exercise you no longer need, then save again.':'That didn’t save. Your changes are still here, so try again.')}
   saving=false;panels()}
-async function remove(){const i=id;try{if(where==='local'){const all=readLocal();all[i]=null;localStorage.setItem(KEY,JSON.stringify(all))}else await db.doc('exercises/'+i).delete();
+async function remove(){const i=id;try{if(where==='local')Library.writeLocal(i,null);else await db.doc('exercises/'+i).delete();
   items.delete(i);const n=items.keys().next().value;use(n||FIRST,items.get(n)||{ex:EXAMPLE});history.replaceState(null,'','#'+id);mode='lib';refresh();say('Exercise deleted.')}catch(e){say('That couldn’t be deleted. You may only have access to view.')}}
 
 /* ---------- Library ---------- */
-function thumb(e){const s=solve(e),q=v=>v.toFixed(2),box=e.full?'-25 -20 50 40':'-14 -20.5 28 22.4';
-  const line=o=>`<polyline points="${o.pts.map(p=>q(p.x)+','+q(p.z)).join(' ')}" fill="none" stroke="${o.act==='run'||o.act==='carry'?'#fff':o.act==='shoot'?'#d63bff':'#ffd93b'}" stroke-width=".28" ${o.act==='pass'?'stroke-dasharray=".7 .45"':''}/>`;
-  return`<svg viewBox="${box}" aria-hidden="true"><rect x="-10" y="-20" width="20" height="40" rx="3" fill="#2a72c6" stroke="#fff" stroke-width=".25"/><path d="M-10 0H10M-2.5 -17.15H2.5V-13.15H-2.5Z" fill="none" stroke="#fff" stroke-width=".12"/><rect x="-.8" y="-17.1" width="1.6" height=".65" fill="#e23a2e"/>${(e.cones||[]).map(c=>`<path d="M${q(c.x-.5)} ${q(c.z+.4)}h1l-.5 -.9z" fill="${Scene3D.CONES[c.c]||Scene3D.CONES[0]}"/>`).join('')}${s.info.filter(o=>o?.pts).map(line).join('')}${Object.values(s.P).map(p=>`<circle cx="${q(p.home.x)}" cy="${q(p.home.z)}" r=".72" fill="${Scene3D.rowHex(p.ri)}" stroke="#0d2347" stroke-width=".14"/>`).join('')}</svg>`}
-function cards(){const f=$('find').value.trim().toLowerCase(),all=[...items].sort((a,b)=>a[1].ex.name.localeCompare(b[1].ex.name));if(!all.length&&where!=='wait')all.push([FIRST,{ex:EXAMPLE}]);
-  const hit=all.filter(([,o])=>(o.ex.name+' '+o.ex.notes).toLowerCase().includes(f)),n=(k,w)=>`${k} ${w}${k===1?'':'s'}`;
-  $('cards').innerHTML=hit.map(([i,o])=>`<button data-o="${esc(i)}">${thumb(o.ex)}<b>${esc(o.ex.name)}</b><em>${n(o.ex.rows.reduce((a,r)=>a+r.players.length,0),'player')}, ${n(o.ex.steps.length,'step')}</em></button>`).join('')||(all.length?'<p>No exercise matches that search.</p>':'')}
+function cards(){const all=Library.byName(items);if(!all.length&&where!=='wait')all.push([FIRST,{ex:EXAMPLE}]);
+  const hit=all.filter(([,o])=>Library.finds(o.ex,$('find').value));
+  $('cards').innerHTML=hit.map(([i,o])=>`<button data-o="${esc(i)}">${thumb(o.ex)}<b>${esc(o.ex.name)}</b><em>${Library.summary(o.ex)}</em></button>`).join('')||(all.length?'<p>No exercise matches that search.</p>':'')}
 $('find').oninput=cards;$('cards').onclick=e=>{const b=e.target.closest('[data-o]');if(b){touched=true;show(b.dataset.o)}};
 $('new').onclick=()=>{touched=true;ex={name:'New exercise',notes:'',goalie:true,full:false,next:0,nextBy:0,cones:[],rows:[{x:-8.5,z:0,dx:0,dz:-1,players:[1,3,5]},{x:8.5,z:0,dx:0,dz:-1,players:[2,4,6]}],steps:[]};id=null;rev=null;act.edit();$('title').focus();$('title').select()};
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(!h||h===id)return;if(editing()&&dirty){say('Save or close this exercise before opening another.');return}show(h)});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(!h||h===id&&mode!=='lib')return;if(editing()&&dirty){say('Save or close this exercise before opening another.');return}if(h==='library')act.lib();else show(h)});
 
 /* ---------- Start ---------- */
 const size=new ResizeObserver(()=>draw());size.observe(stage);
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({ex,id,rev,mode,t,speed,playing,azim,sel,who,dirty,undo:undo.slice(-20),touched}));
 const start=d=>{if(d?.ex){({id,rev,mode,t,speed,playing,azim,sel,who,dirty,undo,touched}=d);ex=clean(d.ex)}
+  else if(location.hash==='#library'){mode='lib';say(storeNote())}
   if(!playing&&!t&&mode==='view')t=2;refresh();connect();requestAnimationFrame(n=>{last=n;tick(n)})};
 hot?.ready?hot.ready(start):start(hot?.data);
 document.fonts?.load('700 78px "Familjen Grotesk"').then(()=>{Scene3D.refont();draw()}).catch(()=>{});

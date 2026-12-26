@@ -2,7 +2,8 @@
 
    Exercise:
      {name, notes, goalie, full,
-      rows:  [{x,z, dx,dz, players:[numbers]}]        front player stands at x,z; the queue extends along dx,dz
+      rows:  [{x,z, dx,dz, players:[numbers], to}]    front player stands at x,z; the queue extends along dx,dz;
+                                                      to is the index of the row its players join afterwards, if set
       steps: [{by, act:'pass', to} | {by, act:'run'|'carry', path:[[x,z],...], after?} | {by, act:'shoot'}, each with optional text, with, after, lane],
       cones: [{x,z,c}]                                marker cones, c is a colour number
       next, nextBy}                                   when playing, show only that many coming actions for one starting player
@@ -128,10 +129,19 @@ function label(ex,S,i){const s=ex.steps[i],o=S.info[i]||{},a='Player '+s.by;if(s
   if(s.act==='shoot')return o.first?a+' shoots first time':a+' shoots';
   return(o.act||s.act)==='carry'?a+' runs with the ball':a+' runs'}
 
+/* Drop empty rows, and keep each row's rotation pointing at the right one. */
+function prune(rows){const kept=rows.filter(r=>r.players.length),to=kept.map(r=>kept.indexOf(rows[r.to]));kept.forEach((r,i)=>{if(to[i]<0)delete r.to;else r.to=to[i]});return kept}
+/* Player rotation as curved arrows: from the front of a row to the free place at the back of the row they join.
+   Each bends to its own left, so two rows that swap get two separate arrows, unless that would leave the rink. */
+function rotation(ex){return ex.rows.flatMap((r,from)=>{const q=ex.rows[r.to];if(!q)return[];
+  const inside=(x,z)=>V(clamp(x,-9.6,9.6),clamp(z,-19.6,19.6)),n=q.players.length,a=V(r.x,r.z),b=inside(q.x+q.dx*GAP*n,q.z+q.dz*GAP*n),d=b.clone().sub(a),L=Math.max(d.length(),.1),side=V(d.z/L,-d.x/L),mid=a.clone().lerp(b,.5);
+  let bend=q===r?2.2:Math.min(L*.16,3);const out=k=>{const p=mid.clone().addScaledVector(side,k);return Math.abs(p.x)>9.6||Math.abs(p.z)>19.6};if(out(bend)&&!out(-bend*1.5))bend*=-1.5;
+  const m=mid.addScaledVector(side,bend),c=inside(m.x,m.z),s=a.clone().addScaledVector(unit(a,c),.75);return[{from,to:r.to,pts:[s,c,b]}]})}
 /* Saved exercises can come from anyone, so keep only what fits the format. */
 function clean(o){const num=(v,m)=>clamp(Number.isFinite(+v)?+v:0,-m,m),str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
-  const seen=new Set(),rows=(Array.isArray(o?.rows)?o.rows:[]).slice(0,12).map(r=>({x:num(r.x,9.6),z:num(r.z,19.6),dx:Math.sign(num(r.dx,1)),dz:Math.sign(num(r.dz,1)),
-    players:(Array.isArray(r.players)?r.players:[]).map(n=>n|0).filter(n=>n>0&&n<100&&!seen.has(n)&&seen.add(n)).slice(0,12)})).filter(r=>r.players.length);
+  const seen=new Set(),all=(Array.isArray(o?.rows)?o.rows:[]).slice(0,12).map(r=>({x:num(r.x,9.6),z:num(r.z,19.6),dx:Math.sign(num(r.dx,1)),dz:Math.sign(num(r.dz,1)),...(Number.isInteger(r.to)?{to:r.to}:{}),
+    players:(Array.isArray(r.players)?r.players:[]).map(n=>n|0).filter(n=>n>0&&n<100&&!seen.has(n)&&seen.add(n)).slice(0,12)}));
+  const rows=prune(all);
   for(const r of rows)if(!r.dx&&!r.dz)r.dz=-1;
   const steps=(Array.isArray(o?.steps)?o.steps:[]).slice(0,80).map(s=>{const by=s.by|0,x={by,act:s.act};if(!seen.has(by))return null;
     if(s.act==='pass'){x.to=s.to|0;if(!seen.has(x.to)||x.to===by)return null}
@@ -185,10 +195,12 @@ function mirror(src,rows,kind,after,cones=true){
     if(after){if(!seen.size){delete c.with;c.after=true}}else if(!seen.has(c.lane)){delete c.after;if(c.act!=='run')c.with=true}
     seen.add(c.lane);return c};
   const copies=new Map(picked.map(s=>[s,flip(s)])),all=[...copies.values()];
+  for(const[ri,l]of link){const t=src.rows[ri]?.to;if(l.to>=src.rows.length&&link.has(t))ex.rows[l.to].to=link.get(t).to} // new rows rotate like the ones they mirror
   ex.steps=after?[...kept,...all]:kept.flatMap(s=>copies.has(s)?[s,copies.get(s)]:[s]);if(fz<0)ex.full=true;
   let coned=0;if(cones)for(const c of src.cones||[]){const x=near0(c.x*fx),z=near0(c.z*fz);if(ex.cones.length<80&&!ex.cones.some(q=>Math.hypot(q.x-x,q.z-z)<.3)){ex.cones.push({...c,x,z});coned++}}
   const team=l=>new Set(l.flatMap(s=>[s.by,s.to].filter(Boolean))),A=team(picked),M=team(all),fixed=n=>map[n]===n;
   const clash=picked.some(s=>moves(s)&&M.has(s.by)&&!fixed(s.by))||all.some(s=>moves(s)&&A.has(s.by));
   return{ex,count:all.length,replaced,map,starter:all[0].by,from:picked[0].by,clash,coned}}
-window.Solver={solve,mirror,label,clean,simplify,V,clamp,ease,GAP};
+const ROWS=['#ff5a3c','#ffffff','#8fe3b0','#ffb0d0','#c9a4ff','#ffb347'],CONES=['#ff7a1a','#ffe14d','#9be33a','#ff6fb5']; // colours
+window.Solver={ROWS,CONES,solve,mirror,rotation,prune,label,clean,simplify,V,clamp,ease,GAP};
 }

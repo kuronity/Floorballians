@@ -5,7 +5,7 @@ const clamp=Solver.clamp,ease=Solver.ease,V=Solver.V;
 const C={floor:0x2a72c6,out:0x194f93,ball:0xffd93b,shot:0xd63bff,ink:0x0d2347};
 const flat=(c,o={})=>new THREE.MeshBasicMaterial({color:c,...o}),lit=(c,o={})=>new THREE.MeshLambertMaterial({color:c,...o});
 const add=(parent,geo,mat,x=0,y=0,z=0,cast)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=!!cast;parent.add(m);return m};
-const ROWS=['#ff5a3c','#ffffff','#8fe3b0','#ffb0d0','#c9a4ff','#ffb347'],rowHex=i=>ROWS[i%ROWS.length];
+const{ROWS,CONES}=Solver,rowHex=i=>ROWS[i%ROWS.length];
 function badge(n,hex,square){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
   if(!square){g.beginPath();g.arc(64,64,58,0,7);g.fillStyle=hex;g.fill();g.lineWidth=8;g.strokeStyle='#0d2347';g.stroke()}
   g.fillStyle='#0d2347';g.font='700 '+(square?112:78)+'px "Familjen Grotesk",system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(n,64,70);
@@ -87,9 +87,9 @@ const free=o=>o.traverse(m=>{m.geometry?.dispose();if(m.material){m.material.map
 const balls=[],ballGeo=new THREE.SphereGeometry(.17,16,12),ballMat=lit(C.ball,{emissive:0x6b5200});
 const keepers=[-1,1].map(z=>({z,f:figure(0x39424e,1,true)}));
 const rings=[],ringAt=i=>rings[i]||(rings[i]=add(hall,new THREE.RingGeometry(.62,.8,36),flat(C.ball,{depthTest:false,transparent:true})),rings[i].rotation.x=-Math.PI/2,rings[i].renderOrder=3,rings[i]);
-const cones=new THREE.Group(),CONES=['#ff7a1a','#ffe14d','#9be33a','#ff6fb5'];hall.add(cones);let coneKey='';
+const cones=new THREE.Group();hall.add(cones);let coneKey='';
 const coneGeo=new THREE.CylinderGeometry(.09,.3,.24,24,1,true),coneMats=CONES.map(c=>lit(c,{side:THREE.DoubleSide}));
-const dots=[],draft=new THREE.Group();hall.add(draft);
+const dots=[],draft=new THREE.Group(),turns=new THREE.Group();hall.add(draft,turns);
 let figs=new Map(),lines=[],S=null,full=false;
 const wavy=p=>{const o=[];let d=0;for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],u=b.clone().sub(a).normalize();if(i)d+=p[i].distanceTo(p[i-1]);const k=Math.min(1,(p.length-1-i)/8);o.push(p[i].clone().addScaledVector(V(-u.z,u.x),Math.sin(d*4.2)*.17*k))}return o};
 
@@ -105,8 +105,9 @@ const Scene3D=window.Scene3D={cam,badge,
     lines=S.info.map((s,i)=>{if(!s||!s.pts)return null;const act=s.act,g=act==='run'?ribbon(s.pts,.16):act==='carry'?ribbon(wavy(s.pts),.16):ribbon(s.pts,act==='shoot'?.22:.15,act==='shoot'?0:.5);
       const m=flat(act==='run'||act==='carry'?0xffffff:act==='shoot'?C.shot:C.ball,{transparent:true,side:THREE.DoubleSide,depthWrite:false}),q=add(hall,g,m,0,.03+i*.002);q.renderOrder=2;return{s,m,q,i}}).filter(Boolean);
     keepers[0].f.g.visible=ex.goalie;keepers[1].f.g.visible=ex.goalie&&full},
-  /* Pose everything for time t. ed = {sel,marks} while editing; only = the steps whose lines may show, or null for all. */
-  set(t,ed,only){
+  /* Pose everything for time t. ed = {sel,marks} while editing; only = the steps whose lines may show, or null for all.
+     rotating = show the rotation arrows instead of the action lines. */
+  set(t,ed,only,rotating){turns.visible=!!rotating;
     S.balls.forEach((x,i)=>{const m=balls[i]||=add(hall,ballGeo,ballMat,0,0,0,true),q=S.ballAt(x,t);m.visible=true;m.position.set(q.x,Math.max(.17,q.y),q.z)});for(let i=S.balls.length;i<balls.length;i++)balls[i].visible=false;
     for(const p of Object.values(S.P)){const F=figs.get(p.n),pos=S.posAt(p,t),v=S.posAt(p,t+.04).distanceTo(S.posAt(p,t-.04))/.08;let sw=.12;
       for(const f of p.acts){const d=t-f.t,k=f.shot?1.25:.75;if(d>-.45&&d<=0)sw=.12*(-d/.45)-k*Math.sin(-d/.45*Math.PI);else if(d>0&&d<.6)sw=k*Math.sin(d/.6*Math.PI)*.9}
@@ -115,12 +116,17 @@ const Scene3D=window.Scene3D={cam,badge,
       const next=S.shots.filter(s=>Math.sign(s.z)===z).sort((a,b)=>a.t0-b.t0).find(s=>t<s.t1+1.2),look=u=>next?S.ballAt(next.ball,u):S.balls.map(x=>S.ballAt(x,u)).sort((p,q)=>Math.abs(p.z-z*16.5)-Math.abs(q.z-z*16.5))[0],b=V(0,0);
       for(let i=-3;i<=3;i++)b.addScaledVector(look(t+i*.08),1/7);
       const k=V(clamp(b.x*.09,-.4,.4)*(b.z*z>0?1:.3)+dive*.7,z*15.75);pose(f,k,b.clone().setY(0).sub(k).normalize().add(V(0,-z*.5)).normalize(),0,0,0)}
-    for(const{s,m,q,i}of lines){q.visible=!only||only.has(i);m.opacity=only?(t<s.t0?.55:1):ed?(ed.sel===i?1:.42):t<s.t0?.34:t<=s.t1+.1?1:.16;if(s.act==='shoot'&&t<=s.t1+.1)m.opacity=Math.max(m.opacity,.85)}
+    for(const{s,m,q,i}of lines){q.visible=!rotating&&(!only||only.has(i));m.opacity=only?(t<s.t0?.55:1):ed?(ed.sel===i?1:.42):t<s.t0?.34:t<=s.t1+.1?1:.16;if(s.act==='shoot'&&t<=s.t1+.1)m.opacity=Math.max(m.opacity,.85)}
     const marks=(ed?.marks||[]).filter(n=>S.P[n]).map(n=>S.posAt(S.P[n],t));if(ed?.spot)marks.push(ed.spot);marks.forEach((p,i)=>{const g=ringAt(i);g.visible=true;g.position.set(p.x,.05,p.z)});for(let i=marks.length;i<rings.length;i++)rings[i].visible=false},
   dots(pts,hot){pts.forEach((p,i)=>{if(!dots[i]){const g=new THREE.Group();for(const[r,c,o]of[[.42,C.ink,11],[.32,0xff5a3c,12]]){const m=add(g,new THREE.CircleGeometry(r,24),flat(c,{depthTest:false,transparent:true}));m.rotation.x=-Math.PI/2;m.renderOrder=o}hall.add(g);dots[i]=g}
     dots[i].position.set(p[0],.06,p[1]);dots[i].children[1].material.color.set(i===hot?C.ball:0xff5a3c)});dots.forEach((d,i)=>d.visible=i<pts.length)},
   draft(pts,carry){for(const c of[...draft.children]){draft.remove(c);c.geometry.dispose();c.material.dispose()}
     if(pts&&pts.length>1){const cv=new THREE.CatmullRomCurve3(pts,false,'centripetal').getSpacedPoints(60);if(cv[0].distanceTo(cv[60])>.05)add(draft,ribbon(carry?wavy(cv):cv,.16),flat(0xffffff,{side:THREE.DoubleSide}),0,.09)}},
+  /* Arrows for the player rotation, in the colour of the row that moves. */
+  turns(list){for(const c of[...turns.children]){turns.remove(c);c.geometry.dispose();c.material.dispose()}
+    list.forEach((r,i)=>{const pts=new THREE.CatmullRomCurve3(r.pts,false,'centripetal').getSpacedPoints(60);
+      add(turns,ribbon(pts,full?.44:.34),flat(C.ink,{side:THREE.DoubleSide,transparent:true,depthWrite:false}),0,.05+i*.004).renderOrder=4+i*.1;
+      add(turns,ribbon(pts,full?.32:.22),flat(rowHex(r.from),{side:THREE.DoubleSide,transparent:true,depthWrite:false}),0,.052+i*.004).renderOrder=4.05+i*.1})},
   aim(asp,azim){cam.aspect=asp;cam.updateProjectionMatrix();const tg=V(0,full?0:-8.6),d=new THREE.Vector3(Math.sin(azim)*.86,full?1.05:asp>1.3?.62:.8,Math.cos(azim)*.86).normalize();
     const n=full?19.4:1.4,pts=[V(-9.8,-19),V(9.8,-19),V(-9.9,n),V(9.9,n)];
     for(let r=12;r<110;r+=.25){cam.position.copy(tg).addScaledVector(d,r);cam.lookAt(tg);cam.updateMatrixWorld();if(pts.every(p=>{const q=p.clone().project(cam);return Math.abs(q.x)<.98&&Math.abs(q.y)<.93}))break}},

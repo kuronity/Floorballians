@@ -61,6 +61,26 @@ em{font-style:normal;color:var(--soft);font-weight:400;font-size:14px;display:bl
 .next{margin-top:10px}select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px}
 .mir{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 16px;align-items:center;width:100%}
 .mir>div{display:flex;flex-wrap:wrap;gap:8px}.mir>p,.mir>div:last-child{grid-column:1/-1;margin:0}
-.tools .dot{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #0d2347;margin-right:8px;vertical-align:-2px}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #0d2347;margin-right:8px;vertical-align:-2px}
 .mir button em{color:inherit;line-height:1.2;padding-bottom:4px}
 @media(max-width:600px){.mir{grid-template-columns:1fr;gap:6px}}
+.rot{grid-template-columns:auto minmax(0,340px);justify-content:start}.rot label{margin:0}
+#rotList{list-style:none;margin:0;padding:0}#rotList li{padding:8px 0;border-top:1px solid var(--line)}#rotList b{white-space:nowrap}
+a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid #ffffff80;border-radius:8px;color:inherit;text-decoration:none}
+/* Landing page */
+#days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#days section{padding:4px 28px 0 0}#days section+section{padding:4px 0 0 28px;border-left:1px solid var(--line)}
+#days h2{font-size:clamp(22px,3vw,30px);margin:8px 0 14px}
+#days li{padding:14px 0;border-top:1px solid var(--line)}
+.ex{display:grid;grid-template-columns:28px 150px minmax(0,1fr);gap:14px;align-items:center;color:inherit;text-decoration:none}
+.ex svg{display:block;width:100%;background:#194f93;aspect-ratio:5/4}
+.ex .num{font-size:26px;font-weight:700;line-height:1}
+.ex b{display:block;font-size:19px;line-height:1.2;overflow-wrap:anywhere}a.ex:hover b{text-decoration:underline}
+div.ex{grid-template-columns:28px minmax(0,1fr)}
+.edit{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.edit button{min-width:44px;padding:0 10px}
+.none{color:var(--soft);margin:0 0 14px}#days [data-do=add]{margin:6px 0}
+dialog{width:min(920px,calc(100vw - 24px));max-height:88vh;border:0;border-radius:12px;padding:18px;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0d2347b3}
+dialog .bar{justify-content:space-between;margin-bottom:12px}dialog h2{margin:0}dialog input{margin-bottom:16px}
+dialog #cards button[aria-pressed=true]{background:none;color:inherit;outline:4px solid #ff5a3c;outline-offset:3px}
+@media(max-width:760px){#days section{padding-right:12px}#days section+section{padding-left:12px}
+.ex,div.ex{grid-template-columns:24px minmax(0,1fr);gap:8px}.ex svg{grid-column:1/-1;grid-row:2}.ex .num{font-size:22px}.ex b{font-size:17px}.rot{grid-template-columns:1fr}}
