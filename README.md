@@ -6,8 +6,9 @@ An app for building, playing and sharing floorball exercises in 3D.
 
 It is a plain website with no build step. GitHub Pages serves the files as they are.
 
-- `index.html`, `home.js`: the landing page with the exercises for Tuesday and Thursday
+- `index.html`, `home.js`: the landing page with a week calendar and the exercises for Tuesday and Thursday
 - `exercises.html`, `app.js`: playing, editing and saving exercises
+- `week.js`: week numbers and dates
 - `library.js`: loading saved exercises, used by both pages
 - `team.js`: the shared database and signing in, used by both pages
 - `firebase-config.js`: which Firebase project to use

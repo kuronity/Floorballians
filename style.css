@@ -87,3 +87,11 @@ dialog #cards button[aria-pressed=true]{background:none;color:inherit;outline:4p
 /* Offer to share what this browser saved */
 .offer{border:2px solid #ff5a3c;border-radius:8px;padding:12px 14px;margin:0 0 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .offer p{margin:0;flex:1 1 100%}.offer p:empty{display:none}
+/* Week calendar */
+#week{padding:6px 0 18px}#week h2{margin:0;font-size:clamp(24px,3.4vw,32px)}#week em{font-size:16px}.which{flex:1 1 200px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:14px}
+.cal li{border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:92px;color:var(--soft)}
+.cal span,.cal b,.cal i{display:block;font-style:normal;line-height:1.25}.cal b{font-size:20px}.cal i{font-size:14px}
+.cal .train{background:var(--blue);border-color:var(--blue);color:#fff}.cal .today{outline:3px solid #ff5a3c;outline-offset:1px}
+#days .copy{grid-column:1/-1;margin:18px 0 0}
+@media(max-width:760px){.which{flex-basis:100%}#week .bar button{flex:1 1 auto;padding:0 8px}.cal{gap:4px}.cal li{padding:6px 3px;text-align:center;min-height:74px}.cal b{font-size:16px}.cal span{font-size:14px}.cal b{font-size:14px}.cal i{font-size:12px}.cal .n{display:none}.cal li{min-height:62px}}

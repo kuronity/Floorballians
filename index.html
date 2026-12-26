@@ -6,9 +6,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="style.css"></head><body>
 <header><div class="name"><h1>Training days</h1></div><div class="acts"><a class="btn" href="exercises.html#library">All exercises</a><button class="main" id="edit" aria-pressed="false" hidden>Edit days</button><button id="login" hidden>Sign in</button></div></header>
-<main class="wrap"><div id="offer" class="offer" hidden></div><p id="msg" role="status">Loading exercises</p><div id="days"></div></main>
+<main class="wrap"><div id="offer" class="offer" hidden></div><section id="week" aria-label="Week" hidden></section><p id="msg" role="status">Loading exercises</p><div id="days"></div></main>
 <dialog id="pick" aria-labelledby="pickTitle"><div class="bar"><h2 id="pickTitle"></h2><button class="main" id="done">Done</button></div>
 <input type="search" id="find" placeholder="Search exercises" aria-label="Search exercises"><div id="cards"></div></dialog>
 <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
-<script src="solver.js"></script><script src="firebase-config.js"></script><script src="library.js"></script><script src="team.js"></script><script src="home.js"></script>
+<script src="solver.js"></script><script src="firebase-config.js"></script><script src="library.js"></script><script src="team.js"></script><script src="week.js"></script><script src="home.js"></script>
 </body></html>
