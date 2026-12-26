@@ -26,7 +26,7 @@ const Team=window.Team={on,user:null,editor:!on,
     const[yes,no]=box.querySelectorAll('button'),out=box.querySelector('[role=status]'),handled=()=>{localStorage.setItem(DONE,JSON.stringify([...done(),...list.map(([id])=>id)]));box.hidden=true};
     no.onclick=handled;yes.onclick=async()=>{yes.disabled=no.disabled=true;out.textContent='Adding';
       try{const b=db.batch(),days=db.doc('plan/days');for(const[id,d]of list)b.set(db.doc('exercises/'+id),{name:String(d.name).slice(0,80),json:d.json,rev:String(d.rev||'1'),updated:d.updated||new Date().toISOString()});
-        if(!(await days.get()).exists)b.set(days,Library.readPlan());await b.commit();handled()}
+        if(!(await days.get()).exists)b.set(days,Library.packPlan(Library.readPlan()));await b.commit();handled()}
       catch(e){yes.disabled=no.disabled=false;out.textContent='That didn’t work. Nothing was lost, so try again.'}}}};
 const tell=msg=>watchers.forEach(f=>f(msg));
 const done=()=>{try{return JSON.parse(localStorage.getItem(DONE))||[]}catch(e){return[]}};
