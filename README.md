@@ -15,9 +15,10 @@ It is a plain website with no build step. GitHub Pages serves the files as they 
 - `style.css`: the look of both pages
 - `solver.js`: turns an exercise (rows, steps, cones) into a timeline
 - `scene.js`: the 3D rink and players, drawn with Three.js
-- `exercises.json`: the exercises every visitor starts with
+- `exercises.json`: the first exercises
 
-Until `firebase-config.js` is filled in, what a visitor creates or edits, the training days included, is saved in their own browser only.
-With a Firebase project, everyone sees the same exercises and only signed-in editors can change them.
+Exercises and training days are stored in a Firebase project. Everyone can watch them, and only signed-in editors can change them.
+To make someone an editor, add a document in the `editors` collection in the Firebase console, with their Google email in lower case as its ID.
+`exercises.json` was used to fill the database the first time.
 
 To try it locally, run `python3 -m http.server` in this folder and open http://localhost:8000.
