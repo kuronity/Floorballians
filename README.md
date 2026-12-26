@@ -9,10 +9,15 @@ It is a plain website with no build step. GitHub Pages serves the files as they 
 - `index.html`, `home.js`: the landing page with the exercises for Tuesday and Thursday
 - `exercises.html`, `app.js`: playing, editing and saving exercises
 - `library.js`: loading saved exercises, used by both pages
+- `team.js`: the shared database and signing in, used by both pages
+- `firebase-config.js`: which Firebase project to use
+- `firestore.rules`: who may read and change what in that project
 - `style.css`: the look of both pages
 - `solver.js`: turns an exercise (rows, steps, cones) into a timeline
 - `scene.js`: the 3D rink and players, drawn with Three.js
 - `exercises.json`: the exercises every visitor starts with
 
-What a visitor creates or edits, the training days included, is saved in their own browser only.
+Until `firebase-config.js` is filled in, what a visitor creates or edits, the training days included, is saved in their own browser only.
+With a Firebase project, everyone sees the same exercises and only signed-in editors can change them.
+
 To try it locally, run `python3 -m http.server` in this folder and open http://localhost:8000.

@@ -84,3 +84,6 @@ dialog .bar{justify-content:space-between;margin-bottom:12px}dialog h2{margin:0}
 dialog #cards button[aria-pressed=true]{background:none;color:inherit;outline:4px solid #ff5a3c;outline-offset:3px}
 @media(max-width:760px){#days section{padding-right:12px}#days section+section{padding-left:12px}
 .ex,div.ex{grid-template-columns:24px minmax(0,1fr);gap:8px}.ex svg{grid-column:1/-1;grid-row:2}.ex .num{font-size:22px}.ex b{font-size:17px}.rot{grid-template-columns:1fr}}
+/* Offer to share what this browser saved */
+.offer{border:2px solid #ff5a3c;border-radius:8px;padding:12px 14px;margin:0 0 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.offer p{margin:0;flex:1 1 100%}.offer p:empty{display:none}

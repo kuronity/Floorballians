@@ -1,4 +1,4 @@
-/* The page: playing, editing, saving. Needs THREE, solver.js, library.js and scene.js. */
+/* The page: playing, editing, saving. Needs THREE, solver.js, library.js, team.js and scene.js. */
 {
 const $=i=>document.getElementById(i);let gl;
 try{gl=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true})}catch(e){$('err').hidden=false}
@@ -68,13 +68,13 @@ function refresh(light){if(!tool)redraw=-1;if(tool!=='mirror')mir=null;if(tool!=
 
 /* ---------- Buttons and lists ---------- */
 const B=(a,text,o={})=>`<button data-a="${a}"${o.cls?` class="${o.cls}"`:''}${o.on!=null?` aria-pressed="${!!o.on}"`:''}${o.off?' disabled':''}>${text}</button>`;
-const HOME=window.claude?'':'<a class="btn" href="index.html">Training days</a>';
+const HOME=window.claude?'':'<a class="btn" href="index.html">Training days</a>',LOGIN=()=>Team.on?B('login',Team.loginText()):'';
 function panels(){
   const lib=mode==='lib',ed=editing();
   $('player').hidden=lib;$('lib').hidden=!lib;$('title').hidden=!ed;$('h1').hidden=ed;$('tools').hidden=!ed;$('notesBox').hidden=!ed;stage.classList.toggle('edit',ed);
   $('h1').textContent=lib?'All exercises':ex.name;if($('title')!==document.activeElement)$('title').value=ex.name;if($('notesIn')!==document.activeElement)$('notesIn').value=ex.notes;
   $('notes').textContent=ed?'':ex.notes;$('notes').hidden=ed||!ex.notes;
-  $('acts').innerHTML=lib?HOME+B('back','Back to exercise'):ed?B('undo','Undo',{off:!undo.length})+B('redo','Redo',{off:!redo.length})+B('close','Close')+B('save',saving?'Saving':'Save',{cls:'main',off:saving||!dirty&&!!rev}):HOME+B('lib','All exercises')+B('copy','Make a copy')+B('edit','Edit',{cls:'main'});
+  $('acts').innerHTML=lib?HOME+B('back','Back to exercise')+LOGIN():ed?B('undo','Undo',{off:!undo.length})+B('redo','Redo',{off:!redo.length})+B('close','Close')+B('save',saving?'Saving':'Save',{cls:'main',off:saving||!dirty&&!!rev}):HOME+B('lib','All exercises')+(Team.editor?B('copy','Make a copy')+B('edit','Edit',{cls:'main'}):'')+LOGIN();$('new').hidden=!Team.editor;$('down').hidden=where!=='local'||!Object.values(Library.readLocal()).some(Boolean);
   $('play').textContent=playing?'Pause':'Play';for(const b of $('speed').children)b.setAttribute('aria-pressed',+b.dataset.v===speed);
   const ss=starters(),two=ss.length>1;$('nextOn').setAttribute('aria-pressed',!!ex.next);$('nextMore').hidden=!ex.next;$('nextN').textContent=ex.next;$('nextWord').textContent=ex.next===1?'action':'actions';
   $('nextBy').hidden=!two;$('nextBy').innerHTML=ss.map(n=>`<option value="${n}">Player ${n}</option>`).join('')+'<option value="-1">All who start</option>';$('nextBy').value=ex.nextBy<0?-1:ss.includes(ex.nextBy)?ex.nextBy:ss[0];
@@ -164,6 +164,7 @@ const act={
   again(){const s=ex.steps[sel];redraw=sel;who=s.by;tool=s.act;draft=[];refresh()},
   up:()=>change(()=>{const a=ex.steps;[a[sel-1],a[sel]]=[a[sel],a[sel-1]];sel--}),down:()=>change(()=>{const a=ex.steps;[a[sel+1],a[sel]]=[a[sel],a[sel+1]];sel++}),
   delstep:()=>change(()=>{ex.steps.splice(sel,1);sel=-1}),
+  login:()=>Team.login(),down:()=>Library.download(),
   delete:()=>arm('delete',remove)};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;if(armed&&armed!==a)armed=null;touched=true;act[a]()});
 $('steps').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;touched=true;
@@ -230,8 +231,8 @@ $('nextBy').onchange=e=>setNext(()=>ex.nextBy=+e.target.value);
 function tick(n){const d=Math.min(.1,(n-last)/1000);last=n;if(playing&&mode!=='lib'){t+=d*speed;if(t>=S.END)t=0;draw()}requestAnimationFrame(tick)}
 
 /* ---------- Saved exercises: shared with everyone who can open the page, or this browser only ---------- */
-const items=new Map();let db=null,where='wait',saving=false; // where: wait | shared | local
-const storeNote=()=>where==='local'?'Your changes are saved in this browser only.':where==='wait'?'Loading saved exercises':'';
+const GONE='Saved exercises can’t be reached. Reload the page to try again.',items=new Map();let db=null,where='wait',saving=false; // where: wait | shared | local
+const storeNote=()=>where==='local'?'Your changes are saved in this browser only.':where==='wait'?'Loading saved exercises':where==='gone'?GONE:Team.note();
 function use(i,o){id=i;ex=copy(o.ex);rev=o.rev||null;sel=-1;who=0;tool=null;draft=[];dirty=false;undo=[];redo=[];t=0}
 function show(i){const o=items.get(i)||(i===FIRST&&{ex:EXAMPLE});if(!o)return false;use(i,o);mode='view';playing=!matchMedia('(prefers-reduced-motion:reduce)').matches;say();history.replaceState(null,'','#'+i);refresh();return true}
 function arrived(){ // the list changed
@@ -240,13 +241,16 @@ function arrived(){ // the list changed
   if(!touched&&want&&want!==id&&items.has(want)){show(want);return}
   const o=items.get(id);if(o&&o.rev!==rev){const keep=t;use(id,o);t=keep;refresh()}}
 async function local(){for(const[i,o]of await Library.load())items.set(i,o);
-  where='local';arrived();const first=items.keys().next().value;if(!touched&&!items.has(id)&&first){if(mode==='lib')use(first,items.get(first));else show(first)}}
+  where='local';arrived();panels();fallback()}
+/* The exercise the page opens with may be gone. Then show another one. */
+function fallback(){const first=items.keys().next().value;if(!touched&&!items.has(id)&&first){if(mode==='lib')use(first,items.get(first));else show(first)}}
 async function connect(){
   let done=false;const late=setTimeout(()=>{if(!done&&mode==='lib')say('Saved exercises are taking a while to load. Still trying.')},10000);
-  try{db=await window.claude?.use?.('db')}catch(e){}
+  if(Team.on)try{db=await Team.open()}catch(e){clearTimeout(late);done=true;where='gone';say(GONE);return}
+  else try{db=await window.claude?.use?.('db')}catch(e){}
   if(!db){clearTimeout(late);done=true;return local()}
-  db.collection('exercises').onSnapshot(s=>{if(!s.metadata.fromCache||s.docs.length){items.clear();for(const d of s.docs){const o=parse(d.data());if(o)items.set(d.id,o)}if(!s.metadata.fromCache){where='shared';done=true;clearTimeout(late)}arrived()}},
-    ()=>{clearTimeout(late);done=true;db=null;if(where!=='shared')where='gone';say('Saved exercises can’t be reached. Reload the page to try again.')})}
+  db.collection('exercises').onSnapshot(s=>{if(!s.metadata.fromCache||s.docs.length){items.clear();for(const d of s.docs){const o=parse(d.data());if(o)items.set(d.id,o)}if(!s.metadata.fromCache){where='shared';done=true;clearTimeout(late)}arrived();if(where==='shared'&&Team.on){fallback();Team.offer($('offer'),items)}}},
+    ()=>{clearTimeout(late);done=true;db=null;if(where!=='shared')where='gone';say(GONE)})}
 async function save(){
   if(saving)return;if(where==='wait'||where==='gone'){say(where==='wait'?'Still connecting to saved exercises. Try again in a moment.':'Saved exercises can’t be reached, so this isn’t saved yet.');return}
   ex.name=ex.name.trim()||'Untitled exercise';
@@ -256,10 +260,10 @@ async function save(){
   try{if(where==='local')Library.writeLocal(key,d);else await db.doc('exercises/'+key).set(d);
     items.set(key,{ex:clean(JSON.parse(sent)),rev:r});id=key;rev=r;dirty=JSON.stringify(ex)!==sent;history.replaceState(null,'','#'+key);
     say(where==='local'?'Saved in this browser.':'Saved. Everyone who can open this page can see it.')}
-  catch(e){say(e?.code==='invalid_argument'?'You can view exercises here but not save them. Ask the owner to make you a Contributor.':e?.code==='quota_exceeded'?'Storage is full. Delete an exercise you no longer need, then save again.':'That didn’t save. Your changes are still here, so try again.')}
+  catch(e){say(e?.code==='permission-denied'?'You don’t have access to save. Your changes are still here, so sign in with an account that can edit and try again.':e?.code==='invalid_argument'?'You can view exercises here but not save them. Ask the owner to make you a Contributor.':e?.code==='quota_exceeded'?'Storage is full. Delete an exercise you no longer need, then save again.':'That didn’t save. Your changes are still here, so try again.')}
   saving=false;panels()}
 async function remove(){const i=id;try{if(where==='local')Library.writeLocal(i,null);else await db.doc('exercises/'+i).delete();
-  items.delete(i);const n=items.keys().next().value;use(n||FIRST,items.get(n)||{ex:EXAMPLE});history.replaceState(null,'','#'+id);mode='lib';refresh();say('Exercise deleted.')}catch(e){say('That couldn’t be deleted. You may only have access to view.')}}
+  items.delete(i);const n=items.keys().next().value;use(n||FIRST,items.get(n)||{ex:EXAMPLE});history.replaceState(null,'','#'+id);mode='lib';refresh();say('Exercise deleted.')}catch(e){say('That couldn’t be deleted. You may only have access to watch.')}}
 
 /* ---------- Library ---------- */
 function cards(){const all=Library.byName(items);if(!all.length&&where!=='wait')all.push([FIRST,{ex:EXAMPLE}]);
@@ -268,6 +272,9 @@ function cards(){const all=Library.byName(items);if(!all.length&&where!=='wait')
 $('find').oninput=cards;$('cards').onclick=e=>{const b=e.target.closest('[data-o]');if(b){touched=true;show(b.dataset.o)}};
 $('new').onclick=()=>{touched=true;ex={name:'New exercise',notes:'',goalie:true,full:false,next:0,nextBy:0,cones:[],rows:[{x:-8.5,z:0,dx:0,dz:-1,players:[1,3,5]},{x:8.5,z:0,dx:0,dz:-1,players:[2,4,6]}],steps:[]};id=null;rev=null;act.edit();$('title').focus();$('title').select()};
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(!h||h===id&&mode!=='lib')return;if(editing()&&dirty){say('Save or close this exercise before opening another.');return}if(h==='library')act.lib();else show(h)});
+
+/* Signing in or out changes which buttons show. */
+Team.watch(msg=>{if(msg||mode!=='edit')say(msg||storeNote());panels();if(where==='shared')Team.offer($('offer'),items)});
 
 /* ---------- Start ---------- */
 const size=new ResizeObserver(()=>draw());size.observe(stage);
