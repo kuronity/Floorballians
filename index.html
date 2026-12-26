@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Floorball exercise player</title>
+<meta name="claude:search" content="An app for floorball exercises. A person plays a drill on a blue rink seen from above at an angle in 3D, and builds their own: placing rows of players, drawing runs, adding passes, runs with the ball and shots, then saving it for the team to open. Also called a drill designer, tactics board or playbook.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><div class="name"><h1 id="h1">Across, back and shoot</h1><input type="text" id="title" maxlength="80" aria-label="Exercise name" hidden></div><div class="acts" id="acts"></div></header>
+<main id="player"><div id="stage"><canvas id="gl"></canvas><p id="now"></p><p id="err" hidden>The 3D view couldn't start in this browser. Try another browser, or turn on hardware acceleration.</p></div>
+<div class="wrap">
+<div class="tools" id="tools" role="toolbar" aria-label="Editing" hidden></div>
+<p id="msg" role="status"></p>
+<div class="bar"><button id="play">Pause</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the exercise">
+<div class="seg" id="speed" role="group" aria-label="Speed"><button data-v="0.5">Half speed</button><button data-v="1">Real speed</button></div></div>
+<div class="bar next"><button id="nextOn" aria-pressed="false">Next actions only</button><div class="seg" id="nextMore" hidden><button id="nextLess" aria-label="Fewer actions">−</button><span><b id="nextN">2</b> <span id="nextWord">actions</span></span><button id="nextPlus" aria-label="More actions">+</button><select id="nextBy" aria-label="Starting player to show"></select></div></div>
+<p id="notes"></p>
+<h2>Steps</h2><ol id="steps"></ol>
+<label id="notesBox" hidden>Notes for the players<textarea id="notesIn" maxlength="1200" placeholder="What to focus on, equipment, how players rotate"></textarea></label>
+<p class="key">Yellow dashes are passes, a solid purple line is a shot, white lines are runs and wavy white lines are runs with the ball.</p>
+</div></main>
+<section id="lib" hidden><div class="bar"><input type="search" id="find" placeholder="Search exercises" aria-label="Search exercises"><button class="main" id="new">New exercise</button></div><p id="libMsg" role="status"></p><div id="cards"></div></section>
+<script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+<script src="solver.js"></script><script src="scene.js"></script><script src="app.js"></script>
+</body></html>
