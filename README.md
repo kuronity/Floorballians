@@ -1,5 +1,7 @@
 # Floorballians
 
+https://kuronity.github.io/Floorballians/index.html
+
 An app for building, playing and sharing floorball exercises in 3D.
 
 It is a plain website with no build step. GitHub Pages serves the files as they are.
