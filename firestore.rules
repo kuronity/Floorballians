@@ -25,6 +25,19 @@ service cloud.firestore {
         && request.resource.data.rev is string && request.resource.data.rev.size() <= 40;
     }
 
+    match /matches/{id} {
+      allow read: if true;
+      allow delete: if editor();
+      allow create, update: if editor()
+        && request.resource.data.keys().hasOnly(['division', 'date', 'time', 'opponent', 'home', 'place'])
+        && request.resource.data.division in ['5', '6']
+        && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.time is string && request.resource.data.time.size() <= 5
+        && request.resource.data.opponent is string && request.resource.data.opponent.size() <= 80
+        && request.resource.data.home is bool
+        && request.resource.data.place is string && request.resource.data.place.size() <= 120;
+    }
+
     // One document per week, such as 2026-W53. "days" is week 52 of 2026, from before there were weeks.
     match /plan/{week} {
       allow read: if true;

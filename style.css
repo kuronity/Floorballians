@@ -106,3 +106,15 @@ dialog #cards button[aria-pressed=true]{background:none;color:inherit;outline:4p
 #days li:has(.grip){cursor:grab;background:var(--bg);user-select:none;-webkit-user-select:none}
 #days .sorting li{transition:transform .15s}#days li.lifted{position:relative;z-index:3;transition:none;cursor:grabbing;box-shadow:0 8px 24px #0d234759;border-radius:8px}
 @media(prefers-reduced-motion:reduce){#days .sorting li{transition:none}}
+/* Tags */
+.tagBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 18px}.tagBar>span{color:var(--soft);font-weight:400}.tagBar small{opacity:.75;font-size:13px}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.tags span{background:light-dark(#dfeafa,#24457a);color:var(--ink);border-radius:6px;padding:2px 8px;font-size:14px}#tags .tags{margin-top:16px}
+#tagBox{margin-top:22px}#tagBox label{margin:0 0 6px}#tagBox .tagBar{margin:0 0 10px}#tagBox .tagBar:empty{display:none}#tagBox .bar{margin-bottom:12px}#tagIn{flex:1 1 200px;max-width:360px}
+/* Matches */
+#matches{padding:0 0 22px}#matches h2{margin:0;font-size:clamp(22px,3vw,30px);flex:1}#matches ul{list-style:none;margin:10px 0 0;padding:0}
+#matches li{display:grid;grid-template-columns:170px 104px minmax(0,1fr) auto;gap:6px 16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}#matches .none{margin:8px 0 0}#matches .edit{margin:0}
+.when span{display:block;color:var(--soft)}.who b{overflow-wrap:anywhere;font-size:18px}.div{border-radius:6px;padding:4px 8px;font-size:15px;text-align:center;background:#ffd93b;color:#0d2347}.div.d6{background:#8fe3b0}
+.links{margin:10px 0 0;font-size:15px;color:var(--soft)}.links a{color:inherit}
+.cal .m{margin-top:5px;background:#ffd93b;color:#0d2347;border-radius:4px;padding:1px 5px;font-weight:600}.cal .m span{display:inline;font-weight:400}
+#match{width:min(460px,calc(100vw - 24px))}#match label{margin-top:14px}#match label :is(input,select){display:block;margin:4px 0 0;font-weight:400;width:100%}#match input[type=date],#match input[type=time]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 12px}#match .bar{justify-content:flex-start;margin:16px 0 0}#matchMsg{margin:12px 0 0}#matchMsg:empty{display:none}
+@media(max-width:760px){#matches li{grid-template-columns:minmax(0,1fr) auto}.who,#matches .edit{grid-column:1/-1}.cal .m{padding:1px 0;font-size:12px}.cal .m span{display:none}}

@@ -1,7 +1,7 @@
 /* Exercise data -> timeline. No drawing here. Exposes window.Solver.
 
    Exercise:
-     {name, notes, goalie, full,
+     {name, notes, tags:[words], goalie, full,
       rows:  [{x,z, dx,dz, players:[numbers], to}]    front player stands at x,z; the queue extends along dx,dz;
                                                       to is the index of the row its players join afterwards, if set
       steps: [{by, act:'pass', to} | {by, act:'run'|'carry', path:[[x,z],...], after?} | {by, act:'shoot'}, each with optional text, with, after, lane],
@@ -129,6 +129,8 @@ function label(ex,S,i){const s=ex.steps[i],o=S.info[i]||{},a='Player '+s.by;if(s
   if(s.act==='shoot')return o.first?a+' shoots first time':a+' shoots';
   return(o.act||s.act)==='carry'?a+' runs with the ball':a+' runs'}
 
+/* Tags: short words, each once whatever its capitals. */
+const cleanTags=l=>{const seen=new Set();return(Array.isArray(l)?l:[]).map(t=>typeof t==='string'?t.replace(/[\s,]+/g,' ').trim().slice(0,30):'').filter(t=>t&&!seen.has(t.toLowerCase())&&seen.add(t.toLowerCase())).slice(0,12)};
 /* Drop empty rows, and keep each row's rotation pointing at the right one. */
 function prune(rows){const kept=rows.filter(r=>r.players.length),to=kept.map(r=>kept.indexOf(rows[r.to]));kept.forEach((r,i)=>{if(to[i]<0)delete r.to;else r.to=to[i]});return kept}
 /* Player rotation as curved arrows: from the front of a row to the free place at the back of the row they join.
@@ -150,7 +152,7 @@ function clean(o){const num=(v,m)=>clamp(Number.isFinite(+v)?+v:0,-m,m),str=(v,n
     if(s.after)x.after=true;else if(s.with&&s.act!=='run')x.with=true;
     if(s.lane>0)x.lane=Math.min(s.lane|0,99);
     if(s.text)x.text=str(s.text,160);return x}).filter(Boolean);
-  return{name:str(o?.name,80)||'Untitled exercise',notes:str(o?.notes,1200),goalie:o?.goalie!==false,full:!!o?.full,next:clamp(o?.next|0,0,20),nextBy:o?.nextBy|0,rows,steps,
+  return{name:str(o?.name,80)||'Untitled exercise',notes:str(o?.notes,1200),tags:cleanTags(o?.tags),goalie:o?.goalie!==false,full:!!o?.full,next:clamp(o?.next|0,0,20),nextBy:o?.nextBy|0,rows,steps,
     cones:(Array.isArray(o?.cones)?o.cones:[]).slice(0,80).map(c=>({x:num(c?.x,9.7),z:num(c?.z,19.7),c:clamp(c?.c|0,0,3)}))}}
 
 /* Thin out a hand-drawn line to a few points that keep its shape. */
@@ -202,5 +204,5 @@ function mirror(src,rows,kind,after,cones=true){
   const clash=picked.some(s=>moves(s)&&M.has(s.by)&&!fixed(s.by))||all.some(s=>moves(s)&&A.has(s.by));
   return{ex,count:all.length,replaced,map,starter:all[0].by,from:picked[0].by,clash,coned}}
 const ROWS=['#ff5a3c','#ffffff','#8fe3b0','#ffb0d0','#c9a4ff','#ffb347'],CONES=['#ff7a1a','#ffe14d','#9be33a','#ff6fb5']; // colours
-window.Solver={ROWS,CONES,solve,mirror,rotation,prune,label,clean,simplify,V,clamp,ease,GAP};
+window.Solver={ROWS,CONES,solve,mirror,rotation,prune,label,clean,cleanTags,simplify,V,clamp,ease,GAP};
 }

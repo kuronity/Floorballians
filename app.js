@@ -7,7 +7,7 @@ const{solve,label,clean,simplify,V,clamp}=Solver,copy=o=>JSON.parse(JSON.stringi
 gl.shadowMap.enabled=true;gl.shadowMap.type=THREE.PCFSoftShadowMap;gl.shadowMap.autoUpdate=false;
 const stage=$('stage'),FIRST='across-back-shoot';
 /* Shown until saved exercises arrive, or when there are none. */
-const EXAMPLE={name:'Across, back and shoot',notes:'',goalie:true,full:false,next:0,nextBy:0,cones:[],
+const EXAMPLE={name:'Across, back and shoot',notes:'',tags:[],goalie:true,full:false,next:0,nextBy:0,cones:[],
   rows:[{x:-8.5,z:0,dx:0,dz:-1,players:[1,3,5,7]},{x:8.5,z:0,dx:0,dz:-1,players:[2,4,6]}],
   steps:[{by:1,act:'pass',to:2,text:'Player 1 passes across to Player 2'},
     {by:1,act:'run',path:[[-5,-.5],[-1,-1.7],[3,-5],[4.9,-11.5]],text:'Player 1 runs to the middle, then curves to the far side'},
@@ -74,6 +74,7 @@ function panels(){
   $('player').hidden=lib;$('lib').hidden=!lib;$('title').hidden=!ed;$('h1').hidden=ed;$('tools').hidden=!ed;$('notesBox').hidden=!ed;stage.classList.toggle('edit',ed);
   $('h1').textContent=lib?'All exercises':ex.name;if($('title')!==document.activeElement)$('title').value=ex.name;if($('notesIn')!==document.activeElement)$('notesIn').value=ex.notes;
   $('notes').textContent=ed?'':ex.notes;$('notes').hidden=ed||!ex.notes;
+  $('tags').innerHTML=ed?'':Library.tagList(ex);$('tags').hidden=ed||!ex.tags.length;$('tagBox').hidden=!ed;if(ed)tagEditor();
   $('acts').innerHTML=lib?HOME+B('back','Back to exercise')+LOGIN():ed?B('undo','Undo',{off:!undo.length})+B('redo','Redo',{off:!redo.length})+B('close','Close')+B('save',saving?'Saving':'Save',{cls:'main',off:saving||!dirty&&!!rev}):HOME+B('lib','All exercises')+(Team.editor?B('copy','Make a copy')+B('edit','Edit',{cls:'main'}):'')+LOGIN();$('new').hidden=!Team.editor;$('down').hidden=where!=='local'||!Object.values(Library.readLocal()).some(Boolean);
   $('play').textContent=playing?'Pause':'Play';for(const b of $('speed').children)b.setAttribute('aria-pressed',+b.dataset.v===speed);
   const ss=starters(),two=ss.length>1;$('nextOn').setAttribute('aria-pressed',!!ex.next);$('nextMore').hidden=!ex.next;$('nextN').textContent=ex.next;$('nextWord').textContent=ex.next===1?'action':'actions';
@@ -138,7 +139,7 @@ $('tools').addEventListener('click',e=>{const b=e.target.closest('[data-cone]');
 let armed=null,armT;const arm=(k,f)=>{if(armed===k){armed=null;f()}else{armed=k;clearTimeout(armT);armT=setTimeout(()=>{armed=null;panels()},4000);panels()}};
 const act={
   lib(){mode='lib';playing=false;say(storeNote());panels()},back(){mode='view';say();if(rev)history.replaceState(null,'','#'+id);refresh()},
-  edit(){mode='edit';playing=false;sel=-1;who=0;undo=[];redo=[];const o=items.get(id)?.ex;dirty=!!o&&(o.next!==ex.next||o.nextBy!==ex.nextBy);say();refresh()},
+  edit(){$('tagIn').value='';mode='edit';playing=false;sel=-1;who=0;undo=[];redo=[];const o=items.get(id)?.ex;dirty=!!o&&(o.next!==ex.next||o.nextBy!==ex.nextBy);say();refresh()},
   copy(){ex=copy(ex);ex.name=(ex.name+' (copy)').slice(0,80);id=null;rev=null;act.edit();dirty=true;touched=true;say('This is a copy. The original stays as it is.');panels()},
   close(){if(dirty&&armed!=='close'){armed='close';say('You have unsaved changes. Press Close again to drop them.');return}
     armed=null;const o=items.get(id);if(o)use(id,o);else use(FIRST,items.get(FIRST)||{ex:EXAMPLE});mode='view';say();refresh()},
@@ -174,6 +175,16 @@ let typing=null;const typed=(key,f)=>{if(typing!==key){remember();typing=key}dir
 $('title').oninput=e=>typed('title',()=>ex.name=e.target.value);$('notesIn').oninput=e=>typed('notes',()=>ex.notes=e.target.value);
 $('steps').addEventListener('input',e=>{if(e.target.id==='words')typed('w'+sel,()=>{if(e.target.value.trim())ex.steps[sel].text=e.target.value;else delete ex.steps[sel].text;const l=$('steps').querySelector('.sel>button>span');l.firstChild.data=label(ex,S,sel)})});
 document.addEventListener('focusout',()=>typing=null);
+/* Tags: Enter or a comma adds what is typed. A tag that other exercises use keeps their spelling. */
+function tagEditor(){const used=Library.allTags(items).map(([t])=>t),has=t=>ex.tags.some(x=>x.toLowerCase()===t.toLowerCase());
+  $('tagsNow').innerHTML=ex.tags.map((t,i)=>`<button data-untag="${i}" aria-label="Remove tag ${esc(t)}">${esc(t)} <span aria-hidden="true">×</span></button>`).join('');
+  const more=used.filter(t=>!has(t));$('tagsUsed').hidden=!more.length;$('tagsUsed').innerHTML='<span>Used before</span>'+more.map(t=>`<button data-addtag="${esc(t)}">${esc(t)}</button>`).join('')}
+function addTags(text){const used=Library.allTags(items).map(([t])=>t),next=Solver.cleanTags([...ex.tags,...text.split(',').map(t=>t.trim()).map(t=>used.find(u=>u.toLowerCase()===t.toLowerCase())||t)]);
+  $('tagIn').value='';if(next.length!==ex.tags.length)change(()=>ex.tags=next)}
+$('tagIn').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();addTags(e.target.value)}};
+$('tagIn').oninput=e=>{if(e.target.value.includes(','))addTags(e.target.value);else{const s=$('acts').querySelector('[data-a=save]');if(s&&e.target.value.trim())s.disabled=saving}};
+$('tagAdd').onclick=()=>{addTags($('tagIn').value);$('tagIn').focus()};
+$('tagBox').addEventListener('click',e=>{const b=e.target.closest('[data-untag],[data-addtag]');if(!b)return;if(b.dataset.addtag)addTags(b.dataset.addtag);else change(()=>ex.tags.splice(+b.dataset.untag,1));$('tagIn').focus({preventScroll:true})});
 addEventListener('keydown',e=>{if(!editing()||/INPUT|TEXTAREA/.test(e.target.tagName)&&e.target.type!=='range')return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?act.redo():act.undo()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();act.redo()}
   else if((e.key==='Delete'||e.key==='Backspace')&&(dot>=0||cone>=0)){e.preventDefault();cone>=0?act.delcone():act.deldot()}else if(e.key==='Escape'){if(tool)act.cancel();else{who=0;sel=-1;refresh()}}else if(e.key==='Enter'&&draft.length&&e.target===document.body)commitRun()});
@@ -253,6 +264,7 @@ async function connect(){
     ()=>{clearTimeout(late);done=true;db=null;if(where!=='shared')where='gone';say(GONE)})}
 async function save(){
   if(saving)return;if(where==='wait'||where==='gone'){say(where==='wait'?'Still connecting to saved exercises. Try again in a moment.':'Saved exercises can’t be reached, so this isn’t saved yet.');return}
+  if($('tagIn').value.trim())addTags($('tagIn').value);
   ex.name=ex.name.trim()||'Untitled exercise';
   const there=items.get(id);if(there&&there.rev!==rev&&armed!=='save'){armed='save';say('Someone else changed this exercise after you opened it. Press Save again to replace their version.');return}
   armed=null;const key=id||'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),r=Math.random().toString(36).slice(2),sent=JSON.stringify(ex),d={name:ex.name,json:sent,rev:r,updated:new Date().toISOString()};
@@ -266,11 +278,12 @@ async function remove(){const i=id;try{if(where==='local')Library.writeLocal(i,n
   items.delete(i);const n=items.keys().next().value;use(n||FIRST,items.get(n)||{ex:EXAMPLE});history.replaceState(null,'','#'+id);mode='lib';refresh();say('Exercise deleted.')}catch(e){say('That couldn’t be deleted. You may only have access to watch.')}}
 
 /* ---------- Library ---------- */
+const picked=new Set();$('tagBar').onclick=e=>{if(Library.pickTag(e,picked))cards()};
 function cards(){const all=Library.byName(items);if(!all.length&&where!=='wait')all.push([FIRST,{ex:EXAMPLE}]);
-  const hit=all.filter(([,o])=>Library.finds(o.ex,$('find').value));
-  $('cards').innerHTML=hit.map(([i,o])=>`<button data-o="${esc(i)}">${thumb(o.ex)}<b>${esc(o.ex.name)}</b><em>${Library.summary(o.ex)}</em></button>`).join('')||(all.length?'<p>No exercise matches that search.</p>':'')}
+  const hit=all.filter(([,o])=>Library.finds(o.ex,$('find').value,picked));Library.tagBar($('tagBar'),items,picked);
+  $('cards').innerHTML=hit.map(([i,o])=>`<button data-o="${esc(i)}">${thumb(o.ex)}<b>${esc(o.ex.name)}</b><em>${Library.summary(o.ex)}</em>${Library.tagList(o.ex)}</button>`).join('')||(all.length?'<p>No exercise matches that search'+(picked.size?' and those tags':'')+'.</p>':'')}
 $('find').oninput=cards;$('cards').onclick=e=>{const b=e.target.closest('[data-o]');if(b){touched=true;show(b.dataset.o)}};
-$('new').onclick=()=>{touched=true;ex={name:'New exercise',notes:'',goalie:true,full:false,next:0,nextBy:0,cones:[],rows:[{x:-8.5,z:0,dx:0,dz:-1,players:[1,3,5]},{x:8.5,z:0,dx:0,dz:-1,players:[2,4,6]}],steps:[]};id=null;rev=null;act.edit();$('title').focus();$('title').select()};
+$('new').onclick=()=>{touched=true;ex={name:'New exercise',notes:'',tags:[],goalie:true,full:false,next:0,nextBy:0,cones:[],rows:[{x:-8.5,z:0,dx:0,dz:-1,players:[1,3,5]},{x:8.5,z:0,dx:0,dz:-1,players:[2,4,6]}],steps:[]};id=null;rev=null;act.edit();$('title').focus();$('title').select()};
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(!h||h===id&&mode!=='lib')return;if(editing()&&dirty){say('Save or close this exercise before opening another.');return}if(h==='library')act.lib();else show(h)});
 
 /* Signing in or out changes which buttons show. */
