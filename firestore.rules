@@ -3,6 +3,8 @@ rules_version = '2';
 // Everyone may watch. Only signed-in people listed in "editors" may add, change or delete.
 // To give someone access, add a document in the "editors" collection in the Firebase console.
 // Its document ID is their Google account's email address in lower case. It needs no particular fields.
+// For an account with a password, such as a shared test account, the document ID is its User UID instead,
+// because anyone can sign up with a password and an email address that isn't theirs.
 service cloud.firestore {
   match /databases/{database}/documents {
     function email() {
@@ -12,7 +14,9 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email_verified == true;
     }
     function editor() {
-      return verified() && exists(/databases/$(database)/documents/editors/$(email()));
+      return request.auth != null && (
+        exists(/databases/$(database)/documents/editors/$(request.auth.uid))
+        || (verified() && exists(/databases/$(database)/documents/editors/$(email()))));
     }
 
     match /exercises/{id} {
@@ -50,7 +54,7 @@ service cloud.firestore {
 
     // People can check whether they have access themselves. Nobody can change the list from the website.
     match /editors/{address} {
-      allow get: if verified() && address == email();
+      allow get: if request.auth != null && (address == request.auth.uid || (verified() && address == email()));
     }
   }
 }

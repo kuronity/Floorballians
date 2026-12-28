@@ -22,6 +22,7 @@ It is a plain website with no build step. GitHub Pages serves the files as they 
 
 Exercises and training days are stored in a Firebase project. Everyone can watch them, and only signed-in editors can change them.
 To make someone an editor, add a document in the `editors` collection in the Firebase console, with their Google email in lower case as its ID.
+For a shared test account, add a user with a password under Authentication (`<username>@floorballians.firebaseapp.com`), and use its User UID as the ID. People then sign in with the username. Delete the document to take away the access.
 `exercises.json` was used to fill the database the first time.
 
 To try it locally, run `python3 -m http.server` in this folder and open http://localhost:8000.
