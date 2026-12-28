@@ -1,7 +1,7 @@
 /* Exercise data -> timeline. No drawing here. Exposes window.Solver.
 
    Exercise:
-     {name, notes, tags:[words], goalie, full,
+     {name, notes, tags:[words], goalie, full, rotText,         rotText explains the player rotation
       rows:  [{x,z, dx,dz, players:[numbers], to,way,end}] front player stands at x,z; the queue extends along dx,dz;
                                                       to is the index of the row its players join afterwards, if set;
                                                       way:[[x,z],...] bends that arrow and end:[x,z] moves its tip, if someone has shaped it
@@ -156,10 +156,12 @@ function flip(src){const ex=JSON.parse(JSON.stringify(src)),near0=v=>v||0,link=[
   for(const s of ex.steps){s.by=to(s.by);if(s.to)s.to=to(s.to);if(s.path)s.path=turn(s.path);if(s.text)s.text=flipText(s.text,n=>src.rows.some(r=>r.players.includes(n))?to(n):n,true)}
   ex.rows.forEach(r=>{delete r.to;delete r.way;delete r.end});
   src.rows.forEach((r,i)=>{if(r.to==null)return;const q=ex.rows[link[i]];q.to=link[r.to];if(r.way)q.way=turn(r.way);if(r.end)[q.end]=turn([r.end])});
+  if(ex.rotText)ex.rotText=flipText(ex.rotText,to,true,true);
   for(const c of ex.cones||[])c.x=near0(-c.x);if(ex.nextBy>0)ex.nextBy=to(ex.nextBy);return ex}
 /* Own words for a step, with the new player numbers, and left and right swapped. */
-function flipText(text,num,sides){text=text.replace(/(player\s+)(\d+)/gi,(a,b,n)=>b+num(+n));
-  return sides?text.replace(/\b(left|right)\b/gi,w=>{const o=w.toLowerCase()==='left'?'right':'left';return w[0]<'a'?o[0].toUpperCase()+o.slice(1):o}):text}
+function flipText(text,num,sides,spin){text=text.replace(/(player\s+)(\d+)/gi,(a,b,n)=>b+num(+n));
+  const swap={...(sides?{left:'right',right:'left','vänster':'höger','höger':'vänster'}:{}),...(spin?{clockwise:'anticlockwise',anticlockwise:'clockwise',counterclockwise:'clockwise',medurs:'moturs',moturs:'medurs',medsols:'motsols',motsols:'medsols'}:{})};
+  return text.replace(/\p{L}+/gu,w=>{const o=Object.hasOwn(swap,w.toLowerCase())&&swap[w.toLowerCase()];return!o?w:w[0]!==w[0].toLowerCase()?o[0].toUpperCase()+o.slice(1):o})}
 /* Saved exercises can come from anyone, so keep only what fits the format. */
 function clean(o){const num=(v,m)=>clamp(Number.isFinite(+v)?+v:0,-m,m),str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
   const seen=new Set(),all=(Array.isArray(o?.rows)?o.rows:[]).slice(0,12).map(r=>({x:num(r.x,9.6),z:num(r.z,19.6),dx:Math.sign(num(r.dx,1)),dz:Math.sign(num(r.dz,1)),...(Number.isInteger(r.to)?{to:r.to,...(Array.isArray(r.way)&&r.way.length?{way:r.way.slice(0,20).map(p=>[num(p?.[0],9.7),num(p?.[1],19.7)])}:{}),...(Array.isArray(r.end)?{end:[num(r.end[0],9.7),num(r.end[1],19.7)]}:{})}:{}),
@@ -173,7 +175,7 @@ function clean(o){const num=(v,m)=>clamp(Number.isFinite(+v)?+v:0,-m,m),str=(v,n
     if(s.after)x.after=true;else if(s.with&&s.act!=='run')x.with=true;
     if(s.lane>0)x.lane=Math.min(s.lane|0,99);
     if(s.text)x.text=str(s.text,160);return x}).filter(Boolean);
-  return{name:str(o?.name,80)||'Untitled exercise',notes:str(o?.notes,1200),tags:cleanTags(o?.tags),goalie:o?.goalie!==false,full:!!o?.full,...(o?.nextSet?{next:clamp(o.next|0,0,20),nextSet:true}:{next:2}),nextBy:o?.nextBy|0,rows,steps,
+  return{name:str(o?.name,80)||'Untitled exercise',notes:str(o?.notes,1200),tags:cleanTags(o?.tags),...(str(o?.rotText,200).trim()?{rotText:str(o.rotText,200)}:{}),goalie:o?.goalie!==false,full:!!o?.full,...(o?.nextSet?{next:clamp(o.next|0,0,20),nextSet:true}:{next:2}),nextBy:o?.nextBy|0,rows,steps,
     cones:(Array.isArray(o?.cones)?o.cones:[]).slice(0,80).map(c=>({x:num(c?.x,9.7),z:num(c?.z,19.7),c:clamp(c?.c|0,0,3)}))}}
 
 /* Thin out a hand-drawn line to a few points that keep its shape. */

@@ -14,7 +14,7 @@
 <div class="seg" id="speed" role="group" aria-label="Speed"><button data-v="0.5">Half speed</button><button data-v="1">Real speed</button></div></div>
 <div class="bar next"><button id="nextOn" aria-pressed="false">Next actions only</button><div class="seg" id="nextMore" hidden><button id="nextLess" aria-label="Fewer actions">−</button><span><b id="nextN">2</b> <span id="nextWord">actions</span></span><button id="nextPlus" aria-label="More actions">+</button><select id="nextBy" aria-label="Starting player to show"></select></div><button id="turns" aria-pressed="false" hidden>Show rotation</button><button id="flip" aria-pressed="false" hidden>Mirrored version</button></div>
 <div id="tags"></div><p id="notes"></p>
-<section id="rotation" hidden><h2>Player rotation</h2><ul id="rotList"></ul></section>
+<section id="rotation" hidden><h2>Player rotation <span id="rotText"></span></h2><ul id="rotList"></ul></section>
 <details id="stepsBox"><summary>Steps <span id="stepCount"></span></summary><ol id="steps"></ol></details>
 <label id="notesBox" hidden>Notes for the players<textarea id="notesIn" maxlength="1200" placeholder="What to focus on, equipment, how players rotate"></textarea></label>
 <div id="tagBox" hidden><label for="tagIn">Tags</label><div id="tagsNow" class="tagBar"></div><div class="bar"><input type="text" id="tagIn" maxlength="60" placeholder="Such as passing or warm-up" autocomplete="off"><button id="tagAdd">Add tag</button></div><div id="tagsUsed" class="tagBar" hidden></div></div>

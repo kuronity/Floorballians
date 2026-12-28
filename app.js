@@ -28,10 +28,12 @@ function draw(){
   [...$('steps').children].forEach((li,i)=>{const o=S.info[i];li.classList.toggle('on',!!o&&!editing()&&t>=o.t0&&t<=o.t1)});
   $('now').textContent=hint()}
 /* Players who start something, in step order: the first is whoever does the first action. */
-const starters=()=>S.starters;
-/* With "Next actions only" on: the steps to draw now, being the next few that involve the chosen starting player. */
+const starters=()=>S.starters,SOON=1; // seconds
+/* With "Next actions only" on: the steps to draw now. They are the next few that involve the chosen starting player,
+   and whatever else in that player's part of the exercise is going on or about to start, such as a pass between two others. */
 function coming(){if(!ex.next||editing()&&!playing)return null;const all=starters(),who=ex.nextBy<0?all:all.includes(ex.nextBy)?[ex.nextBy]:all.slice(0,1),show=new Set();
-  for(const n of who)S.info.map((o,i)=>({o,i})).filter(({o,i})=>o&&(ex.steps[i].by===n||ex.steps[i].to===n)&&t<=o.t1+.05).slice(0,ex.next).forEach(x=>show.add(x.i));return show}
+  for(const n of who)S.info.map((o,i)=>({o,i})).filter(({o,i})=>o&&(ex.steps[i].by===n||ex.steps[i].to===n)&&t<=o.t1+.05).slice(0,ex.next).forEach(x=>show.add(x.i));
+  S.info.forEach((o,i)=>{if(o&&t>=o.t0-SOON&&t<=o.t1+.05&&who.includes(S.starts[S.groups[i]]))show.add(i)});return show}
 /* Rotation arrows take the place of the action lines while they are shown. */
 const rotating=()=>tool==='rotate'||turns&&(!editing()||playing)&&ex.rows.some(r=>r.to!=null);
 function hint(){
@@ -83,7 +85,7 @@ function panels(){
     $('tools').innerHTML=tool==='mirror'?mirrorPanel():tool==='rotate'?rotatePanel():tool==='cone'?conePanel():tool==='pass'?B('cancel','Cancel'):tool?B('finish','Finish',{cls:'main',off:!draft.length})+B('unpoint','Remove last point',{off:!draft.length})+B('cancel','Cancel'):
       p?`<b>Player ${who}</b>`+B('pass','Pass',{off:Object.keys(S.P).length<2})+(h.includes(who)?'':B('run','Run'))+B('carry','Run with ball')+B('shoot','Shoot')+(before&&!held(before,who)?B('together','Same time as step before',{on:together}):'')+'<hr>'+B('addp','Add player to row')+B('delp','Remove player')+B('turn','Turn row')+B('mirror','Mirror row')
       :(sel>=0&&ex.steps[sel].path?B('adddot','Add dot',{off:ex.steps[sel].path.length>=30})+B('deldot','Remove dot',{off:dot<0||ex.steps[sel].path.length<2})+'<hr>':'')+B('mirror','Mirror rows',{off:!ex.steps.length})+B('addrow','Add a row')+B('cones','Cones')+B('rotate','Player rotation',{off:!ex.rows.length})+B('goalie','Goalkeeper',{on:ex.goalie})+B('full','Whole rink',{on:ex.full})+(id&&rev?B('delete',armed==='delete'?'Tap again to delete':'Delete exercise'):'')}
-  const rot=ex.rows.some(r=>r.to!=null);$('turns').hidden=!rot||ed&&!playing;$('turns').setAttribute('aria-pressed',turns);$('rotation').hidden=!rot||tool==='rotate';
+  const rot=ex.rows.some(r=>r.to!=null);$('turns').hidden=!rot||ed&&!playing;$('turns').setAttribute('aria-pressed',turns);$('rotation').hidden=!rot&&!ex.rotText||tool==='rotate';$('rotText').textContent=ex.rotText||'';
   $('rotList').innerHTML=ex.rows.map((r,i)=>r.to==null?'':`<li>${dotOf(i)} goes to ${dotOf(r.to)}</li>`).join('');
   $('stepCount').textContent=`(${ex.steps.length})`;$('flip').hidden=ed||!ex.steps.length;$('flip').setAttribute('aria-pressed',flipped);
   $('steps').innerHTML=ex.steps.map((s,i)=>{const o=S.info[i],on=ed&&sel===i;
@@ -128,7 +130,9 @@ const turnsNow=()=>Solver.rotation(ex),turnOf=()=>turnsNow().find(r=>r.from===ar
 const straighten=r=>{delete r.way;delete r.end},atEnd=()=>dot===turnOf().way.length;
 function rotatePanel(){const some=ex.rows.some(r=>r.to!=null);
   return`<div class="mir rot">${ex.rows.map((r,i)=>`<span class="from">${dotOf(i)} goes to</span><div role="group" aria-label="${colourOf(i)} row goes to">${ex.rows.map((_,k)=>`<button class="pickRow" data-from="${i}" data-to="${k}" aria-pressed="${r.to===k}" title="${k===i?'Back of their own row':playersOf(k)}">${dotOf(k)}</button>`).join('')}</div>`).join('')}
+    <label class="rotIn">Explanation<input type="text" id="rotIn" maxlength="200" placeholder="Such as clockwise, go to the right" value="${esc(ex.rotText||'')}"></label>
     <div>${arrow>=0?B('adddot','Add dot',{off:turnOf().way.length>=20})+B('deldot','Remove dot',{off:dot<0||!ex.rows[arrow][atEnd()?'end':'way']})+B('autoway','Reset arrow',{off:!ex.rows[arrow].way&&!ex.rows[arrow].end})+'<hr>':''}${ex.rows.length===2?B('circle','Swap rows'):ex.rows.length>2?B('circle','All clockwise')+B('circleBack','All anticlockwise'):''}${B('norotate','Clear',{off:!some})}${B('cancel','Done',{cls:'main'})}</div></div>`}
+$('tools').addEventListener('input',e=>{if(e.target.id==='rotIn')typed('rot',()=>{if(e.target.value.trim())ex.rotText=e.target.value;else delete ex.rotText})});
 /* Pressing the chosen colour again takes the choice away. */
 $('tools').addEventListener('click',e=>{const b=e.target.closest('[data-from]');if(!b)return;const r=ex.rows[+b.dataset.from],k=+b.dataset.to;change(()=>{straighten(r);if(r.to===k)delete r.to;else r.to=k});$('tools').querySelector(`[data-from="${b.dataset.from}"][data-to="${k}"]`)?.focus()});
 /* Shaping an arrow: it starts at its row. The dots along it can be moved, added and removed, and the one at the tip moves where it ends. */
@@ -319,5 +323,5 @@ const start=d=>{if(d?.ex){({id,rev,mode,t,speed,playing,azim,sel,who,dirty,undo,
   if(!playing&&!t&&mode==='view')t=2;refresh();connect();requestAnimationFrame(n=>{last=n;tick(n)})};
 hot?.ready?hot.ready(start):start(hot?.data);
 document.fonts?.load('700 78px "Familjen Grotesk"').then(()=>{Scene3D.refont();draw()}).catch(()=>{});
-window.app={seek(s){playing=false;t=s;panels();draw()},get state(){return{ex,S,id,rev,sel,who,tool,dirty,mode,t}},spot:n=>{const p=S.posAt(S.P[n],t);return screen(p.x,.9,p.z)},pt:(x,z)=>screen(x,0,z)};
+window.app={coming,seek(s){playing=false;t=s;panels();draw()},get state(){return{ex,S,id,rev,sel,who,tool,dirty,mode,t}},spot:n=>{const p=S.posAt(S.P[n],t);return screen(p.x,.9,p.z)},pt:(x,z)=>screen(x,0,z)};
 }}
