@@ -38,7 +38,7 @@ function hint(){
   if(editing()&&!playing){
     if(tool==='pass')return`Tap the player who gets the pass from Player ${who}`;
     if(tool==='cone')return cone>=0?'Drag the cone to move it, or tap the rink to add another':'Tap the rink to place a cone';
-    if(tool==='rotate')return arrow>=0?'Drag a dot, or tap the arrow to add one':turnsNow().length?'Tap an arrow to change its shape':'Choose where each row goes when they are done';
+    if(tool==='rotate')return arrow>=0?'Drag a dot or the tip, or tap the arrow to add a dot':turnsNow().length?'Tap an arrow to change its shape':'Choose where each row goes when they are done';
     if(tool==='mirror')return'Tap a player to pick or drop their row';
     if(tool)return draft.length?'Tap more points, or press Finish':`Draw Player ${who}'s run, or tap points along it`;
     if(who){const h=holdersAt();return h.length&&!h.includes(who)?`Player ${who} doesn't have a ball here, so a pass, shot or run with ball uses a new one.`:`Player ${who}. Choose what happens next.`}
@@ -63,7 +63,7 @@ const cursorTime=()=>{const o=S.info[cursor()-1];return!ex.steps.length?0:redraw
 /* Re-solve after any change. light = while dragging, skip the lists. */
 const base=()=>redraw>=0&&S.info[redraw]?S.info[redraw].pts[0]:S.posAt(S.P[who],t);
 function refresh(light){if(!tool)redraw=-1;if(tool!=='mirror')mir=null;if(tool!=='cone'||cone>=ex.cones.length)cone=-1;S=solve(ex);S.still=editing()&&!playing;Scene3D.load(S,ex);Scene3D.turns(turnsNow());if(tool!=='rotate'||ex.rows[arrow]?.to==null)arrow=-1;if(editing()&&!playing)t=cursorTime();t=Math.min(t,S.END);
-  const h=arrow>=0?turnOf().way:editing()&&!tool&&sel>=0&&ex.steps[sel]?.path;if(!h||dot>=h.length)dot=-1;Scene3D.dots(h||[],dot);Scene3D.draft(tool&&tool!=='pass'&&draft.length?[base(),...draft.map(p=>V(...p))]:null,tool==='carry');
+  const h=arrow>=0?turnDots():editing()&&!tool&&sel>=0&&ex.steps[sel]?.path;if(!h||dot>=h.length)dot=-1;Scene3D.dots(h||[],dot);Scene3D.draft(tool&&tool!=='pass'&&draft.length?[base(),...draft.map(p=>V(...p))]:null,tool==='carry');
   if(!light)panels();draw()}
 
 /* ---------- Buttons and lists ---------- */
@@ -124,25 +124,26 @@ function toggleRow(i){mir.rows=mir.rows.includes(i)?mir.rows.filter(r=>r!==i):[.
 
 /* ---------- Player rotation ---------- */
 const COLOUR=['Orange','White','Green','Pink','Purple','Amber'],colourOf=i=>COLOUR[i%COLOUR.length],dotOf=i=>`<span class="dot" role="img" aria-label="${colourOf(i)}" title="${colourOf(i)}" style="background:${Scene3D.rowHex(i)}"></span>`,playersOf=i=>{const l=ex.rows[i].players;return(l.length>1?'Players ':'Player ')+l.join(', ')};
-const turnsNow=()=>Solver.rotation(ex),turnOf=()=>turnsNow().find(r=>r.from===arrow);
+const turnsNow=()=>Solver.rotation(ex),turnOf=()=>turnsNow().find(r=>r.from===arrow),turnDots=(o=turnOf())=>[...o.way,o.end]; // the last dot is the tip
+const straighten=r=>{delete r.way;delete r.end},atEnd=()=>dot===turnOf().way.length;
 function rotatePanel(){const some=ex.rows.some(r=>r.to!=null);
   return`<div class="mir rot">${ex.rows.map((r,i)=>`<span class="from">${dotOf(i)} goes to</span><div role="group" aria-label="${colourOf(i)} row goes to">${ex.rows.map((_,k)=>`<button class="pickRow" data-from="${i}" data-to="${k}" aria-pressed="${r.to===k}" title="${k===i?'Back of their own row':playersOf(k)}">${dotOf(k)}</button>`).join('')}</div>`).join('')}
-    <div>${arrow>=0?B('adddot','Add dot',{off:turnOf().way.length>=20})+B('deldot','Remove dot',{off:dot<0||!ex.rows[arrow].way})+B('autoway','Reset arrow',{off:!ex.rows[arrow].way})+'<hr>':''}${ex.rows.length===2?B('circle','Swap rows'):ex.rows.length>2?B('circle','All clockwise')+B('circleBack','All anticlockwise'):''}${B('norotate','Clear',{off:!some})}${B('cancel','Done',{cls:'main'})}</div></div>`}
+    <div>${arrow>=0?B('adddot','Add dot',{off:turnOf().way.length>=20})+B('deldot','Remove dot',{off:dot<0||!ex.rows[arrow][atEnd()?'end':'way']})+B('autoway','Reset arrow',{off:!ex.rows[arrow].way&&!ex.rows[arrow].end})+'<hr>':''}${ex.rows.length===2?B('circle','Swap rows'):ex.rows.length>2?B('circle','All clockwise')+B('circleBack','All anticlockwise'):''}${B('norotate','Clear',{off:!some})}${B('cancel','Done',{cls:'main'})}</div></div>`}
 /* Pressing the chosen colour again takes the choice away. */
-$('tools').addEventListener('click',e=>{const b=e.target.closest('[data-from]');if(!b)return;const r=ex.rows[+b.dataset.from],k=+b.dataset.to;change(()=>{delete r.way;if(r.to===k)delete r.to;else r.to=k});$('tools').querySelector(`[data-from="${b.dataset.from}"][data-to="${k}"]`)?.focus()});
-/* Shaping an arrow: its ends stay with the rows, and the dots between them can be moved, added and removed. */
+$('tools').addEventListener('click',e=>{const b=e.target.closest('[data-from]');if(!b)return;const r=ex.rows[+b.dataset.from],k=+b.dataset.to;change(()=>{straighten(r);if(r.to===k)delete r.to;else r.to=k});$('tools').querySelector(`[data-from="${b.dataset.from}"][data-to="${k}"]`)?.focus()});
+/* Shaping an arrow: it starts at its row. The dots along it can be moved, added and removed, and the one at the tip moves where it ends. */
 const snap=p=>p.map(v=>Math.round(v*20)/20);
-function addTurnDot(k){const o=turnOf(),p=o.line[k];if(o.way.length>=20)return;const i=marksOn(o.line,[...o.way,[o.line.at(-1).x,o.line.at(-1).z]]).slice(0,-1).filter(m=>m<k).length;
+function addTurnDot(k){const o=turnOf(),p=o.line[k];if(o.way.length>=20)return;const i=marksOn(o.line,turnDots(o)).slice(0,-1).filter(m=>m<k).length;
   change(()=>{ex.rows[arrow].way=o.way.map(snap);ex.rows[arrow].way.splice(i,0,snap([p.x,p.z]));dot=i})}
 const nearLine=(line,m,d)=>{let best=-1;line.forEach((q,i)=>{const k=dist(screen(q.x,0,q.z),m);if(k<d&&i&&i<line.length-1){d=k;best=i}});return[best,d]};
 function pressTurn(m){const o=arrow>=0&&turnOf();
-  if(o){let h=-1,d=26;o.way.forEach((q,i)=>{const k=dist(screen(q[0],0,q[1]),m);if(k<d){d=k;h=i}});if(h>=0)return Object.assign(drag,{kind:'bend',h});
+  if(o){let h=-1,d=26;turnDots(o).forEach((q,i)=>{const k=dist(screen(q[0],0,q[1]),m);if(k<d){d=k;h=i}});if(h>=0)return Object.assign(drag,{kind:'bend',h});
     const[k]=nearLine(o.line,m,13);if(k>=0){addTurnDot(k);return Object.assign(drag,{kind:'bend',h:dot,fresh:true})}}
   let best=-1,d=18;for(const r of turnsNow()){const[k,e]=nearLine(r.line,m,d);if(k>=0){best=r.from;d=e}}
   if(best>=0){arrow=best;dot=-1;drag.kind='chosen';refresh()}}
 /* Every row moves on to the next one around the rink, as seen from above. */
 function circle(way){const n=ex.rows.length,mid=k=>ex.rows.reduce((a,r)=>a+r[k],0)/n,x=mid('x'),z=mid('z'),ring=ex.rows.map((r,i)=>({i,a:Math.atan2(r.z-z,r.x-x)})).sort((a,b)=>a.a-b.a);
-  change(()=>ring.forEach((q,k)=>{delete ex.rows[q.i].way;ex.rows[q.i].to=ring[(k+way+n)%n].i}))}
+  change(()=>ring.forEach((q,k)=>{straighten(ex.rows[q.i]);ex.rows[q.i].to=ring[(k+way+n)%n].i}))}
 
 /* ---------- Cones ---------- */
 const COLOURS=['Orange','Yellow','Green','Pink'];
@@ -159,12 +160,12 @@ const act={
   undo:()=>swap(undo,redo),redo:()=>swap(redo,undo),save,
   pass(){tool='pass';refresh()},run(){tool='run';draft=[];refresh()},carry(){tool='carry';draft=[];refresh()},
   cones(){tool='cone';cone=-1;sel=-1;who=0;say();refresh()},delcone(){if(cone>=0)change(()=>{ex.cones.splice(cone,1);cone=-1})},
-  rotate(){tool='rotate';sel=-1;who=0;draft=[];say();refresh()},circle:()=>circle(1),circleBack:()=>circle(-1),norotate:()=>change(()=>ex.rows.forEach(r=>{delete r.to;delete r.way})),autoway:()=>change(()=>{delete ex.rows[arrow].way;dot=-1}),
+  rotate(){tool='rotate';sel=-1;who=0;draft=[];say();refresh()},circle:()=>circle(1),circleBack:()=>circle(-1),norotate:()=>change(()=>ex.rows.forEach(r=>{delete r.to;straighten(r)})),autoway:()=>change(()=>{straighten(ex.rows[arrow]);dot=-1}),
   mirror(){const i=ex.rows.indexOf(rowOf(who||starters()[0]));tool='mirror';mir={rows:i<0?[]:[i],kind:'x',after:null,cones:true};sel=-1;who=0;refresh()},
   domirror(){const p=mirrorPlan();change(()=>{ex=p.ex;tool=null;sel=-1;who=0});say(`Mirrored ${p.count} step${p.count===1?'':'s'}. Player ${p.starter} now does the same as Player ${p.from}.`)},
-  adddot(){if(tool==='rotate'){const o=turnOf(),m=[0,...marksOn(o.line,[...o.way,[o.line.at(-1).x,o.line.at(-1).z]])];let g=0;for(let k=1;k<m.length-1;k++)if(m[k+1]-m[k]>m[g+1]-m[g])g=k;addTurnDot(Math.round((m[g]+m[g+1])/2));return}
+  adddot(){if(tool==='rotate'){const o=turnOf(),m=[0,...marksOn(o.line,turnDots(o))];let g=0;for(let k=1;k<m.length-1;k++)if(m[k+1]-m[k]>m[g+1]-m[g])g=k;addTurnDot(Math.round((m[g]+m[g+1])/2));return}
     const o=S.info[sel],p=ex.steps[sel].path;if(!o)return;const at=marksOn(o.pts,p),ends=[0,...at];let g=0;for(let k=1;k<at.length;k++)if(ends[k+1]-ends[k]>ends[g+1]-ends[g])g=k;addDot(Math.round((ends[g]+ends[g+1])/2))},
-  deldot(){if(tool==='rotate'){const w=ex.rows[arrow]?.way;if(dot>=0&&w)change(()=>{w.splice(dot,1);if(!w.length)delete ex.rows[arrow].way;dot=-1});return}
+  deldot(){if(tool==='rotate'){const r=ex.rows[arrow],w=r?.way;if(r?.end&&dot>=0&&atEnd())change(()=>{delete r.end;dot=-1});else if(dot>=0&&w&&!atEnd())change(()=>{w.splice(dot,1);if(!w.length)delete ex.rows[arrow].way;dot=-1});return}
     if(dot<0||ex.steps[sel].path.length<2)return;change(()=>{ex.steps[sel].path.splice(dot,1);dot=-1})},
   together(){together=!together;refresh()},
   shoot:()=>insert({by:who,act:'shoot'}),finish:commitRun,
@@ -229,7 +230,7 @@ stage.onpointermove=e=>{if(!drag||e.pointerId!==drag.id)return;const m=at(e),d=d
   if(d.kind==='turn'){azim=clamp(d.a-(m[0]-d.m[0])*.006,-1.2,1.2);draw()}
   else if(d.kind==='draw'&&f){d.pts.push(f);Scene3D.draft([base(),...draft.map(p=>V(...p)),...simplify(d.pts,.2).map(p=>V(...p))],tool==='carry');draw()}
   else if(d.kind==='dot'&&f&&d.h>=0){if(first&&!d.fresh)remember();dot=d.h;ex.steps[sel].path[d.h]=f.map(v=>Math.round(v*20)/20);refresh(true)}
-  else if(d.kind==='bend'&&f){if(first&&!d.fresh)remember();dot=d.h;const r=ex.rows[arrow];r.way||=turnOf().way.map(snap);r.way[d.h]=snap(f);refresh(true)}
+  else if(d.kind==='bend'&&f){if(first&&!d.fresh)remember();dot=d.h;const r=ex.rows[arrow],o=turnOf();if(d.h>=o.way.length)r.end=snap(f);else{r.way||=o.way.map(snap);r.way[d.h]=snap(f)}refresh(true)}
   else if(d.kind==='cone'&&f&&d.c>=0){if(first){remember();tool='cone';cone=d.c}const c=ex.cones[d.c];[c.x,c.z]=f.map(v=>Math.round(v*20)/20);refresh(true)}
   else if(d.kind==='row'&&f&&d.from){if(first)remember();const r=rowOf(d.n),q=v=>Math.round(v*4)/4;r.x=clamp(q(d.x+f[0]-d.from[0]),-9.5,9.5);r.z=clamp(q(d.z+f[1]-d.from[1]),-19.5,19.5);refresh(true)}};
 stage.onpointerup=e=>{const d=drag;if(!d||e.pointerId!==d.id)return;drag=null;if(!editing())return;const m=d.m;
