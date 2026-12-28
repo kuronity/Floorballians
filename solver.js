@@ -2,8 +2,9 @@
 
    Exercise:
      {name, notes, tags:[words], goalie, full,
-      rows:  [{x,z, dx,dz, players:[numbers], to}]    front player stands at x,z; the queue extends along dx,dz;
-                                                      to is the index of the row its players join afterwards, if set
+      rows:  [{x,z, dx,dz, players:[numbers], to,way}] front player stands at x,z; the queue extends along dx,dz;
+                                                      to is the index of the row its players join afterwards, if set;
+                                                      way:[[x,z],...] bends that arrow, if someone has shaped it
       steps: [{by, act:'pass', to} | {by, act:'run'|'carry', path:[[x,z],...], after?} | {by, act:'shoot'}, each with optional text, with, after, lane],
       cones: [{x,z,c}]                                marker cones, c is a colour number
       next, nextBy}                                   when playing, show only that many coming actions for one starting player;
@@ -133,16 +134,35 @@ function label(ex,S,i){const s=ex.steps[i],o=S.info[i]||{},a='Player '+s.by;if(s
 /* Tags: short words, each once whatever its capitals. */
 const cleanTags=l=>{const seen=new Set();return(Array.isArray(l)?l:[]).map(t=>typeof t==='string'?t.replace(/[\s,]+/g,' ').trim().slice(0,30):'').filter(t=>t&&!seen.has(t.toLowerCase())&&seen.add(t.toLowerCase())).slice(0,12)};
 /* Drop empty rows, and keep each row's rotation pointing at the right one. */
-function prune(rows){const kept=rows.filter(r=>r.players.length),to=kept.map(r=>kept.indexOf(rows[r.to]));kept.forEach((r,i)=>{if(to[i]<0)delete r.to;else r.to=to[i]});return kept}
+function prune(rows){const kept=rows.filter(r=>r.players.length),to=kept.map(r=>kept.indexOf(rows[r.to]));kept.forEach((r,i)=>{if(to[i]<0){delete r.to;delete r.way}else r.to=to[i]});return kept}
 /* Player rotation as curved arrows: from the front of a row to the free place at the back of the row they join.
-   Each bends to its own left, so two rows that swap get two separate arrows, unless that would leave the rink. */
+   Each bends to its own left, so two rows that swap get two separate arrows, unless that would leave the rink or the half in view.
+   way holds the points between the ends, and line is the drawn curve. */
 function rotation(ex){return ex.rows.flatMap((r,from)=>{const q=ex.rows[r.to];if(!q)return[];
   const inside=(x,z)=>V(clamp(x,-9.6,9.6),clamp(z,-19.6,19.6)),n=q.players.length,a=V(r.x,r.z),b=inside(q.x+q.dx*GAP*n,q.z+q.dz*GAP*n),d=b.clone().sub(a),L=Math.max(d.length(),.1),side=V(d.z/L,-d.x/L),mid=a.clone().lerp(b,.5);
-  let bend=q===r?2.2:Math.min(L*.16,3);const out=k=>{const p=mid.clone().addScaledVector(side,k);return Math.abs(p.x)>9.6||Math.abs(p.z)>19.6};if(out(bend)&&!out(-bend*1.5))bend*=-1.5;
-  const m=mid.addScaledVector(side,bend),c=inside(m.x,m.z),s=a.clone().addScaledVector(unit(a,c),.75);return[{from,to:r.to,pts:[s,c,b]}]})}
+  let bend=q===r?2.2:Math.min(L*.16,3);const out=k=>{const p=mid.clone().addScaledVector(side,k);return Math.abs(p.x)>9.6||Math.abs(p.z)>19.6||!ex.full&&p.z>1};if(out(bend)&&!out(-bend*1.5))bend*=-1.5;
+  const m=mid.addScaledVector(side,bend),c=inside(m.x,m.z),way=r.way?r.way.map(p=>V(...p)):[c],s=a.clone().addScaledVector(unit(a,way[0]),.75);
+  return[{from,to:r.to,way:way.map(p=>[p.x,p.z]),line:curveOf([s,...way,b]).getSpacedPoints(60)}]})}
+/* The whole exercise mirrored left to right. Rows that already lie opposite each other stay where they are and swap jobs,
+   so another row starts. Other rows move to the other side. The rotation runs the other way round. */
+function flip(src){const ex=JSON.parse(JSON.stringify(src)),near0=v=>v||0,link=[],map={};
+  const mid=r=>[r.x+r.dx*GAP*(r.players.length-1)/2,r.z+r.dz*GAP*(r.players.length-1)/2],far=(i,k)=>{const a=mid(src.rows[i]),b=mid(src.rows[k]);return Math.hypot(a[0]+b[0],a[1]-b[1])};
+  const pairs=src.rows.flatMap((_,i)=>src.rows.map((_,k)=>[i,k,far(i,k)])).filter(([i,k,d])=>i<k&&d<5).sort((a,b)=>a[2]-b[2]);
+  for(const[i,k]of pairs)if(link[i]==null&&link[k]==null&&Math.abs(src.rows[i].x)>1){link[i]=k;link[k]=i}
+  src.rows.forEach((r,i)=>{if(link[i]!=null)return;link[i]=i;ex.rows[i].x=near0(-r.x);ex.rows[i].dx=near0(-r.dx)});
+  const free=()=>{let n=1;while(ex.rows.some(r=>r.players.includes(n)))n++;return n};
+  const to=n=>{if(map[n])return map[n];const i=src.rows.findIndex(r=>r.players.includes(n));if(i<0)return n;const at=src.rows[i].players.indexOf(n),q=ex.rows[link[i]].players;while(q.length<=at)q.push(free());return map[n]=q[at]};
+  const turn=path=>path.map(([x,z])=>[near0(-x),z]);
+  for(const s of ex.steps){s.by=to(s.by);if(s.to)s.to=to(s.to);if(s.path)s.path=turn(s.path);if(s.text)s.text=flipText(s.text,n=>src.rows.some(r=>r.players.includes(n))?to(n):n,true)}
+  ex.rows.forEach(r=>{delete r.to;delete r.way});
+  src.rows.forEach((r,i)=>{if(r.to==null)return;const q=ex.rows[link[i]];q.to=link[r.to];if(r.way)q.way=turn(r.way)});
+  for(const c of ex.cones||[])c.x=near0(-c.x);if(ex.nextBy>0)ex.nextBy=to(ex.nextBy);return ex}
+/* Own words for a step, with the new player numbers, and left and right swapped. */
+function flipText(text,num,sides){text=text.replace(/(player\s+)(\d+)/gi,(a,b,n)=>b+num(+n));
+  return sides?text.replace(/\b(left|right)\b/gi,w=>{const o=w.toLowerCase()==='left'?'right':'left';return w[0]<'a'?o[0].toUpperCase()+o.slice(1):o}):text}
 /* Saved exercises can come from anyone, so keep only what fits the format. */
 function clean(o){const num=(v,m)=>clamp(Number.isFinite(+v)?+v:0,-m,m),str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
-  const seen=new Set(),all=(Array.isArray(o?.rows)?o.rows:[]).slice(0,12).map(r=>({x:num(r.x,9.6),z:num(r.z,19.6),dx:Math.sign(num(r.dx,1)),dz:Math.sign(num(r.dz,1)),...(Number.isInteger(r.to)?{to:r.to}:{}),
+  const seen=new Set(),all=(Array.isArray(o?.rows)?o.rows:[]).slice(0,12).map(r=>({x:num(r.x,9.6),z:num(r.z,19.6),dx:Math.sign(num(r.dx,1)),dz:Math.sign(num(r.dz,1)),...(Number.isInteger(r.to)?{to:r.to,...(Array.isArray(r.way)&&r.way.length?{way:r.way.slice(0,20).map(p=>[num(p?.[0],9.7),num(p?.[1],19.7)])}:{})}:{}),
     players:(Array.isArray(r.players)?r.players:[]).map(n=>n|0).filter(n=>n>0&&n<100&&!seen.has(n)&&seen.add(n)).slice(0,12)}));
   const rows=prune(all);
   for(const r of rows)if(!r.dx&&!r.dz)r.dz=-1;
@@ -193,7 +213,7 @@ function mirror(src,rows,kind,after,cones=true){
     if(!m){m=free();q.push(m)}used.add(m);return map[n]=m};
   const top=Math.max(0,...kept.map(s=>s.lane|0))+1,seen=new Set();
   const flip=s=>{const c=JSON.parse(JSON.stringify(s));c.by=to(s.by);if(s.to)c.to=to(s.to);if(s.path)c.path=s.path.map(p=>[near0(p[0]*fx),near0(p[1]*fz)]);
-    if(s.text){c.text=s.text.replace(/(player\s+)(\d+)/gi,(a,b,n)=>rowOf(+n)<0?a:b+to(+n));if(fx<0)c.text=c.text.replace(/\b(left|right)\b/gi,w=>{const o=w.toLowerCase()==='left'?'right':'left';return w[0]<'a'?o[0].toUpperCase()+o.slice(1):o})}
+    if(s.text)c.text=flipText(s.text,n=>rowOf(n)<0?n:to(n),fx<0);
     c.lane=top+(s.lane|0);
     if(after){if(!seen.size){delete c.with;c.after=true}}else if(!seen.has(c.lane)){delete c.after;if(c.act!=='run')c.with=true}
     seen.add(c.lane);return c};
@@ -205,5 +225,5 @@ function mirror(src,rows,kind,after,cones=true){
   const clash=picked.some(s=>moves(s)&&M.has(s.by)&&!fixed(s.by))||all.some(s=>moves(s)&&A.has(s.by));
   return{ex,count:all.length,replaced,map,starter:all[0].by,from:picked[0].by,clash,coned}}
 const ROWS=['#ff5a3c','#ffffff','#8fe3b0','#ffb0d0','#c9a4ff','#ffb347'],CONES=['#ff7a1a','#ffe14d','#9be33a','#ff6fb5']; // colours
-window.Solver={ROWS,CONES,solve,mirror,rotation,prune,label,clean,cleanTags,simplify,V,clamp,ease,GAP};
+window.Solver={ROWS,CONES,solve,mirror,flip,rotation,prune,label,clean,cleanTags,simplify,V,clamp,ease,GAP};
 }

@@ -118,3 +118,9 @@ dialog #cards button[aria-pressed=true]{background:none;color:inherit;outline:4p
 .cal .m{margin-top:5px;background:#ffd93b;color:#0d2347;border-radius:4px;padding:1px 5px;font-weight:600}.cal .m span{display:inline;font-weight:400}
 #match{width:min(460px,calc(100vw - 24px))}#match label{margin-top:14px}#match label :is(input,select){display:block;margin:4px 0 0;font-weight:400;width:100%}#match input[type=date],#match input[type=time]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 12px}#match .bar{justify-content:flex-start;margin:16px 0 0}#matchMsg{margin:12px 0 0}#matchMsg:empty{display:none}
 @media(max-width:760px){#matches li{grid-template-columns:minmax(0,1fr) auto}.who,#matches .edit{grid-column:1/-1}.cal .m{padding:1px 0;font-size:12px}.cal .m span{display:none}}
+/* Steps as a dropdown */
+#stepsBox{margin-top:26px;border-top:1px solid var(--line)}#stepsBox summary{font-size:22px;font-weight:700;line-height:1.1;padding:12px 0;cursor:pointer}#stepsBox summary span{font-weight:400;color:var(--soft)}
+/* Rotation in colours */
+#rotList .dot{width:22px;height:22px;margin:0 6px;vertical-align:-5px}#rotList .dot:first-child{margin-left:0}
+.rot{gap:8px 12px}.from .dot{width:22px;height:22px;vertical-align:-5px}.pickRow{padding:0;width:44px}.pickRow .dot{width:22px;height:22px;margin:0;vertical-align:-5px}
+@media(max-width:760px){.rot{grid-template-columns:auto minmax(0,1fr)}}

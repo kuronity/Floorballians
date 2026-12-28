@@ -124,7 +124,7 @@ const Scene3D=window.Scene3D={cam,badge,
     if(pts&&pts.length>1){const cv=new THREE.CatmullRomCurve3(pts,false,'centripetal').getSpacedPoints(60);if(cv[0].distanceTo(cv[60])>.05)add(draft,ribbon(carry?wavy(cv):cv,.16),flat(0xffffff,{side:THREE.DoubleSide}),0,.09)}},
   /* Arrows for the player rotation, in the colour of the row that moves. */
   turns(list){for(const c of[...turns.children]){turns.remove(c);c.geometry.dispose();c.material.dispose()}
-    list.forEach((r,i)=>{const pts=new THREE.CatmullRomCurve3(r.pts,false,'centripetal').getSpacedPoints(60);
+    list.forEach((r,i)=>{const pts=r.line;
       add(turns,ribbon(pts,full?.44:.34),flat(C.ink,{side:THREE.DoubleSide,transparent:true,depthWrite:false}),0,.05+i*.004).renderOrder=4+i*.1;
       add(turns,ribbon(pts,full?.32:.22),flat(rowHex(r.from),{side:THREE.DoubleSide,transparent:true,depthWrite:false}),0,.052+i*.004).renderOrder=4.05+i*.1})},
   aim(asp,azim){cam.aspect=asp;cam.updateProjectionMatrix();const tg=V(0,full?0:-8.6),d=new THREE.Vector3(Math.sin(azim)*.86,full?1.05:asp>1.3?.62:.8,Math.cos(azim)*.86).normalize();

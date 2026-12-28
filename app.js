@@ -15,7 +15,7 @@ const EXAMPLE={name:'Across, back and shoot',notes:'',tags:[],goalie:true,full:f
 
 let ex=copy(EXAMPLE),S=solve(ex),id=FIRST,rev=null;            // the open exercise
 let mode='view',t=0,speed=1,playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,azim=0,last=0;
-let sel=-1,who=0,tool=null,redraw=-1,dot=-1,mir=null,cone=-1,coneColor=0,together=false,draft=[],dirty=false,undo=[],redo=[],touched=false,turns=false;
+let sel=-1,who=0,tool=null,redraw=-1,dot=-1,mir=null,cone=-1,coneColor=0,together=false,draft=[],dirty=false,undo=[],redo=[],touched=false,turns=false,arrow=-1,flipped=false;
 const editing=()=>mode==='edit';
 
 /* ---------- Drawing ---------- */
@@ -38,7 +38,7 @@ function hint(){
   if(editing()&&!playing){
     if(tool==='pass')return`Tap the player who gets the pass from Player ${who}`;
     if(tool==='cone')return cone>=0?'Drag the cone to move it, or tap the rink to add another':'Tap the rink to place a cone';
-    if(tool==='rotate')return'Choose where each row goes when they are done';
+    if(tool==='rotate')return arrow>=0?'Drag a dot, or tap the arrow to add one':turnsNow().length?'Tap an arrow to change its shape':'Choose where each row goes when they are done';
     if(tool==='mirror')return'Tap a player to pick or drop their row';
     if(tool)return draft.length?'Tap more points, or press Finish':`Draw Player ${who}'s run, or tap points along it`;
     if(who){const h=holdersAt();return h.length&&!h.includes(who)?`Player ${who} doesn't have a ball here, so a pass, shot or run with ball uses a new one.`:`Player ${who}. Choose what happens next.`}
@@ -62,8 +62,8 @@ const cursorTime=()=>{const o=S.info[cursor()-1];return!ex.steps.length?0:redraw
 
 /* Re-solve after any change. light = while dragging, skip the lists. */
 const base=()=>redraw>=0&&S.info[redraw]?S.info[redraw].pts[0]:S.posAt(S.P[who],t);
-function refresh(light){if(!tool)redraw=-1;if(tool!=='mirror')mir=null;if(tool!=='cone'||cone>=ex.cones.length)cone=-1;S=solve(ex);S.still=editing()&&!playing;Scene3D.load(S,ex);Scene3D.turns(Solver.rotation(ex));if(editing()&&!playing)t=cursorTime();t=Math.min(t,S.END);
-  const h=editing()&&!tool&&sel>=0&&ex.steps[sel]?.path;if(!h||dot>=h.length)dot=-1;Scene3D.dots(h||[],dot);Scene3D.draft(tool&&tool!=='pass'&&draft.length?[base(),...draft.map(p=>V(...p))]:null,tool==='carry');
+function refresh(light){if(!tool)redraw=-1;if(tool!=='mirror')mir=null;if(tool!=='cone'||cone>=ex.cones.length)cone=-1;S=solve(ex);S.still=editing()&&!playing;Scene3D.load(S,ex);Scene3D.turns(turnsNow());if(tool!=='rotate'||ex.rows[arrow]?.to==null)arrow=-1;if(editing()&&!playing)t=cursorTime();t=Math.min(t,S.END);
+  const h=arrow>=0?turnOf().way:editing()&&!tool&&sel>=0&&ex.steps[sel]?.path;if(!h||dot>=h.length)dot=-1;Scene3D.dots(h||[],dot);Scene3D.draft(tool&&tool!=='pass'&&draft.length?[base(),...draft.map(p=>V(...p))]:null,tool==='carry');
   if(!light)panels();draw()}
 
 /* ---------- Buttons and lists ---------- */
@@ -84,7 +84,8 @@ function panels(){
       p?`<b>Player ${who}</b>`+B('pass','Pass',{off:Object.keys(S.P).length<2})+(h.includes(who)?'':B('run','Run'))+B('carry','Run with ball')+B('shoot','Shoot')+(before&&!held(before,who)?B('together','Same time as step before',{on:together}):'')+'<hr>'+B('addp','Add player to row')+B('delp','Remove player')+B('turn','Turn row')+B('mirror','Mirror row')
       :(sel>=0&&ex.steps[sel].path?B('adddot','Add dot',{off:ex.steps[sel].path.length>=30})+B('deldot','Remove dot',{off:dot<0||ex.steps[sel].path.length<2})+'<hr>':'')+B('mirror','Mirror rows',{off:!ex.steps.length})+B('addrow','Add a row')+B('cones','Cones')+B('rotate','Player rotation',{off:!ex.rows.length})+B('goalie','Goalkeeper',{on:ex.goalie})+B('full','Whole rink',{on:ex.full})+(id&&rev?B('delete',armed==='delete'?'Tap again to delete':'Delete exercise'):'')}
   const rot=ex.rows.some(r=>r.to!=null);$('turns').hidden=!rot||ed&&!playing;$('turns').setAttribute('aria-pressed',turns);$('rotation').hidden=!rot||tool==='rotate';
-  $('rotList').innerHTML=ex.rows.map((r,i)=>r.to==null?'':`<li>${rowName(i)} <span>${r.to===i?'go to the back of their own row':'go to the row with '+rowName(r.to)}</span></li>`).join('');
+  $('rotList').innerHTML=ex.rows.map((r,i)=>r.to==null?'':`<li>${dotOf(i)} goes to ${dotOf(r.to)}</li>`).join('');
+  $('stepCount').textContent=`(${ex.steps.length})`;$('flip').hidden=ed||!ex.steps.length;$('flip').setAttribute('aria-pressed',flipped);
   $('steps').innerHTML=ex.steps.map((s,i)=>{const o=S.info[i],on=ed&&sel===i;
     return`<li class="${on?'sel':''}"><button data-i="${i}"${ed?` aria-pressed="${on}"`:''}><span>${esc(label(ex,S,i))}${o?.fresh?`<em>${s.with?'Same time as the step before, with its own ball':'Starts with a new ball'}</em>`:''}</span><span class="track">${o?`<i class="${o.act==='run'||o.act==='carry'?'':o.act==='shoot'?'shot':'ball'}" style="left:${o.t0/S.END*100}%;width:${(o.t1-o.t0)/S.END*100}%"></i>`:''}<u></u></span></button>`+
       (on?`<div class="more"><input type="text" id="words" maxlength="160" aria-label="Your own words for this step" placeholder="Describe this step in your own words" value="${esc(s.text||'')}">`+
@@ -122,14 +123,26 @@ $('tools').addEventListener('click',e=>{const b=e.target.closest('[data-row],[da
 function toggleRow(i){mir.rows=mir.rows.includes(i)?mir.rows.filter(r=>r!==i):[...mir.rows,i].sort();mir.after=null;refresh()}
 
 /* ---------- Player rotation ---------- */
-const dotOf=i=>`<span class="dot" style="background:${Scene3D.rowHex(i)}"></span>`,playersOf=i=>{const l=ex.rows[i].players;return(l.length>1?'Players ':'Player ')+l.join(', ')},rowName=i=>`<b>${dotOf(i)}${playersOf(i)}</b>`;
+const COLOUR=['Orange','White','Green','Pink','Purple','Amber'],colourOf=i=>COLOUR[i%COLOUR.length],dotOf=i=>`<span class="dot" role="img" aria-label="${colourOf(i)}" title="${colourOf(i)}" style="background:${Scene3D.rowHex(i)}"></span>`,playersOf=i=>{const l=ex.rows[i].players;return(l.length>1?'Players ':'Player ')+l.join(', ')};
+const turnsNow=()=>Solver.rotation(ex),turnOf=()=>turnsNow().find(r=>r.from===arrow);
 function rotatePanel(){const some=ex.rows.some(r=>r.to!=null);
-  return`<div class="mir rot">${ex.rows.map((r,i)=>`<label for="to${i}">${dotOf(i)}${playersOf(i)} go to</label><select id="to${i}" data-to="${i}"><option value="">Not set</option>${ex.rows.map((_,k)=>`<option value="${k}"${r.to===k?' selected':''}>${k===i?'Back of their own row':'Row with '+playersOf(k)}</option>`).join('')}</select>`).join('')}
-    <div>${ex.rows.length===2?B('circle','Swap rows'):ex.rows.length>2?B('circle','All clockwise')+B('circleBack','All anticlockwise'):''}${B('norotate','Clear',{off:!some})}${B('cancel','Done',{cls:'main'})}</div></div>`}
-$('tools').addEventListener('change',e=>{const i=e.target.dataset.to;if(i==null)return;const v=e.target.value;change(()=>{if(v==='')delete ex.rows[i].to;else ex.rows[i].to=+v});$('to'+i)?.focus()});
+  return`<div class="mir rot">${ex.rows.map((r,i)=>`<span class="from">${dotOf(i)} goes to</span><div role="group" aria-label="${colourOf(i)} row goes to">${ex.rows.map((_,k)=>`<button class="pickRow" data-from="${i}" data-to="${k}" aria-pressed="${r.to===k}" title="${k===i?'Back of their own row':playersOf(k)}">${dotOf(k)}</button>`).join('')}</div>`).join('')}
+    <div>${arrow>=0?B('adddot','Add dot',{off:turnOf().way.length>=20})+B('deldot','Remove dot',{off:dot<0||!ex.rows[arrow].way})+B('autoway','Reset arrow',{off:!ex.rows[arrow].way})+'<hr>':''}${ex.rows.length===2?B('circle','Swap rows'):ex.rows.length>2?B('circle','All clockwise')+B('circleBack','All anticlockwise'):''}${B('norotate','Clear',{off:!some})}${B('cancel','Done',{cls:'main'})}</div></div>`}
+/* Pressing the chosen colour again takes the choice away. */
+$('tools').addEventListener('click',e=>{const b=e.target.closest('[data-from]');if(!b)return;const r=ex.rows[+b.dataset.from],k=+b.dataset.to;change(()=>{delete r.way;if(r.to===k)delete r.to;else r.to=k});$('tools').querySelector(`[data-from="${b.dataset.from}"][data-to="${k}"]`)?.focus()});
+/* Shaping an arrow: its ends stay with the rows, and the dots between them can be moved, added and removed. */
+const snap=p=>p.map(v=>Math.round(v*20)/20);
+function addTurnDot(k){const o=turnOf(),p=o.line[k];if(o.way.length>=20)return;const i=marksOn(o.line,[...o.way,[o.line.at(-1).x,o.line.at(-1).z]]).slice(0,-1).filter(m=>m<k).length;
+  change(()=>{ex.rows[arrow].way=o.way.map(snap);ex.rows[arrow].way.splice(i,0,snap([p.x,p.z]));dot=i})}
+const nearLine=(line,m,d)=>{let best=-1;line.forEach((q,i)=>{const k=dist(screen(q.x,0,q.z),m);if(k<d&&i&&i<line.length-1){d=k;best=i}});return[best,d]};
+function pressTurn(m){const o=arrow>=0&&turnOf();
+  if(o){let h=-1,d=26;o.way.forEach((q,i)=>{const k=dist(screen(q[0],0,q[1]),m);if(k<d){d=k;h=i}});if(h>=0)return Object.assign(drag,{kind:'bend',h});
+    const[k]=nearLine(o.line,m,13);if(k>=0){addTurnDot(k);return Object.assign(drag,{kind:'bend',h:dot,fresh:true})}}
+  let best=-1,d=18;for(const r of turnsNow()){const[k,e]=nearLine(r.line,m,d);if(k>=0){best=r.from;d=e}}
+  if(best>=0){arrow=best;dot=-1;drag.kind='chosen';refresh()}}
 /* Every row moves on to the next one around the rink, as seen from above. */
 function circle(way){const n=ex.rows.length,mid=k=>ex.rows.reduce((a,r)=>a+r[k],0)/n,x=mid('x'),z=mid('z'),ring=ex.rows.map((r,i)=>({i,a:Math.atan2(r.z-z,r.x-x)})).sort((a,b)=>a.a-b.a);
-  change(()=>ring.forEach((q,k)=>ex.rows[q.i].to=ring[(k+way+n)%n].i))}
+  change(()=>ring.forEach((q,k)=>{delete ex.rows[q.i].way;ex.rows[q.i].to=ring[(k+way+n)%n].i}))}
 
 /* ---------- Cones ---------- */
 const COLOURS=['Orange','Yellow','Green','Pink'];
@@ -139,18 +152,20 @@ $('tools').addEventListener('click',e=>{const b=e.target.closest('[data-cone]');
 let armed=null,armT;const arm=(k,f)=>{if(armed===k){armed=null;f()}else{armed=k;clearTimeout(armT);armT=setTimeout(()=>{armed=null;panels()},4000);panels()}};
 const act={
   lib(){mode='lib';playing=false;say(storeNote());panels()},back(){mode='view';say();if(rev)history.replaceState(null,'','#'+id);refresh()},
-  edit(){$('tagIn').value='';mode='edit';playing=false;sel=-1;who=0;undo=[];redo=[];const o=items.get(id)?.ex;dirty=!!o&&(o.next!==ex.next||o.nextBy!==ex.nextBy);if(dirty)ex.nextSet=true;say();refresh()},
-  copy(){ex=copy(ex);ex.name=(ex.name+' (copy)').slice(0,80);id=null;rev=null;act.edit();dirty=true;touched=true;say('This is a copy. The original stays as it is.');panels()},
+  edit(){if(flipped)setFlip(false);$('tagIn').value='';mode='edit';playing=false;sel=-1;who=0;undo=[];redo=[];const o=items.get(id)?.ex;dirty=!!o&&(o.next!==ex.next||o.nextBy!==ex.nextBy);if(dirty)ex.nextSet=true;say();refresh()},
+  copy(){ex=copy(ex);if(flipped)ex.name=(ex.name+' (mirrored)').slice(0,80);const was=flipped;flipped=false;if(!was)ex.name=(ex.name+' (copy)').slice(0,80);id=null;rev=null;act.edit();dirty=true;touched=true;say('This is a copy. The original stays as it is.');panels()},
   close(){if(dirty&&armed!=='close'){armed='close';say('You have unsaved changes. Press Close again to drop them.');return}
     armed=null;const o=items.get(id);if(o)use(id,o);else use(FIRST,items.get(FIRST)||{ex:EXAMPLE});mode='view';say();refresh()},
   undo:()=>swap(undo,redo),redo:()=>swap(redo,undo),save,
   pass(){tool='pass';refresh()},run(){tool='run';draft=[];refresh()},carry(){tool='carry';draft=[];refresh()},
   cones(){tool='cone';cone=-1;sel=-1;who=0;say();refresh()},delcone(){if(cone>=0)change(()=>{ex.cones.splice(cone,1);cone=-1})},
-  rotate(){tool='rotate';sel=-1;who=0;draft=[];say();refresh()},circle:()=>circle(1),circleBack:()=>circle(-1),norotate:()=>change(()=>ex.rows.forEach(r=>delete r.to)),
+  rotate(){tool='rotate';sel=-1;who=0;draft=[];say();refresh()},circle:()=>circle(1),circleBack:()=>circle(-1),norotate:()=>change(()=>ex.rows.forEach(r=>{delete r.to;delete r.way})),autoway:()=>change(()=>{delete ex.rows[arrow].way;dot=-1}),
   mirror(){const i=ex.rows.indexOf(rowOf(who||starters()[0]));tool='mirror';mir={rows:i<0?[]:[i],kind:'x',after:null,cones:true};sel=-1;who=0;refresh()},
   domirror(){const p=mirrorPlan();change(()=>{ex=p.ex;tool=null;sel=-1;who=0});say(`Mirrored ${p.count} step${p.count===1?'':'s'}. Player ${p.starter} now does the same as Player ${p.from}.`)},
-  adddot(){const o=S.info[sel],p=ex.steps[sel].path;if(!o)return;const at=marksOn(o.pts,p),ends=[0,...at];let g=0;for(let k=1;k<at.length;k++)if(ends[k+1]-ends[k]>ends[g+1]-ends[g])g=k;addDot(Math.round((ends[g]+ends[g+1])/2))},
-  deldot(){if(dot<0||ex.steps[sel].path.length<2)return;change(()=>{ex.steps[sel].path.splice(dot,1);dot=-1})},
+  adddot(){if(tool==='rotate'){const o=turnOf(),m=[0,...marksOn(o.line,[...o.way,[o.line.at(-1).x,o.line.at(-1).z]])];let g=0;for(let k=1;k<m.length-1;k++)if(m[k+1]-m[k]>m[g+1]-m[g])g=k;addTurnDot(Math.round((m[g]+m[g+1])/2));return}
+    const o=S.info[sel],p=ex.steps[sel].path;if(!o)return;const at=marksOn(o.pts,p),ends=[0,...at];let g=0;for(let k=1;k<at.length;k++)if(ends[k+1]-ends[k]>ends[g+1]-ends[g])g=k;addDot(Math.round((ends[g]+ends[g+1])/2))},
+  deldot(){if(tool==='rotate'){const w=ex.rows[arrow]?.way;if(dot>=0&&w)change(()=>{w.splice(dot,1);if(!w.length)delete ex.rows[arrow].way;dot=-1});return}
+    if(dot<0||ex.steps[sel].path.length<2)return;change(()=>{ex.steps[sel].path.splice(dot,1);dot=-1})},
   together(){together=!together;refresh()},
   shoot:()=>insert({by:who,act:'shoot'}),finish:commitRun,
   unpoint(){draft.pop();refresh()},cancel(){tool=null;draft=[];refresh()},
@@ -165,7 +180,7 @@ const act={
   again(){const s=ex.steps[sel];redraw=sel;who=s.by;tool=s.act;draft=[];refresh()},
   up:()=>change(()=>{const a=ex.steps;[a[sel-1],a[sel]]=[a[sel],a[sel-1]];sel--}),down:()=>change(()=>{const a=ex.steps;[a[sel+1],a[sel]]=[a[sel],a[sel+1]];sel++}),
   delstep:()=>change(()=>{ex.steps.splice(sel,1);sel=-1}),
-  login:()=>Team.login(),down:()=>Library.download(),
+  login:()=>Team.login(),saveFile:()=>Library.download(),
   delete:()=>arm('delete',remove)};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;if(armed&&armed!==a)armed=null;touched=true;act[a]()});
 $('steps').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;touched=true;
@@ -201,7 +216,7 @@ const coneAt=(m,d)=>{let best=-1;ex.cones.forEach((c,i)=>{const k=dist(screen(c.
 const lineAt=m=>{const o=sel>=0&&ex.steps[sel]?.path&&S.info[sel];if(!o)return-1;let best=-1,d=13;o.pts.forEach((q,i)=>{const k=dist(screen(q.x,0,q.z),m);if(k<d&&i){d=k;best=i}});return best};
 stage.onpointerdown=e=>{if(drag||e.button)return;stage.setPointerCapture(e.pointerId);const m=at(e);drag={m,id:e.pointerId,kind:'turn',a:azim,moved:false};if(!editing())return;
   if(playing){playing=false;refresh()}
-  if(tool==='rotate')return;
+  if(tool==='rotate'){pressTurn(m);return}
   if(tool==='pass'||tool==='mirror'){drag.kind='pick';return}
   if(tool==='cone')return Object.assign(drag,{kind:'cone',c:coneAt(m,24)});
   if(tool){drag.kind='draw';drag.pts=[floorAt(m)];return}
@@ -214,6 +229,7 @@ stage.onpointermove=e=>{if(!drag||e.pointerId!==drag.id)return;const m=at(e),d=d
   if(d.kind==='turn'){azim=clamp(d.a-(m[0]-d.m[0])*.006,-1.2,1.2);draw()}
   else if(d.kind==='draw'&&f){d.pts.push(f);Scene3D.draft([base(),...draft.map(p=>V(...p)),...simplify(d.pts,.2).map(p=>V(...p))],tool==='carry');draw()}
   else if(d.kind==='dot'&&f&&d.h>=0){if(first&&!d.fresh)remember();dot=d.h;ex.steps[sel].path[d.h]=f.map(v=>Math.round(v*20)/20);refresh(true)}
+  else if(d.kind==='bend'&&f){if(first&&!d.fresh)remember();dot=d.h;const r=ex.rows[arrow];r.way||=turnOf().way.map(snap);r.way[d.h]=snap(f);refresh(true)}
   else if(d.kind==='cone'&&f&&d.c>=0){if(first){remember();tool='cone';cone=d.c}const c=ex.cones[d.c];[c.x,c.z]=f.map(v=>Math.round(v*20)/20);refresh(true)}
   else if(d.kind==='row'&&f&&d.from){if(first)remember();const r=rowOf(d.n),q=v=>Math.round(v*4)/4;r.x=clamp(q(d.x+f[0]-d.from[0]),-9.5,9.5);r.z=clamp(q(d.z+f[1]-d.from[1]),-19.5,19.5);refresh(true)}};
 stage.onpointerup=e=>{const d=drag;if(!d||e.pointerId!==d.id)return;drag=null;if(!editing())return;const m=d.m;
@@ -225,8 +241,9 @@ stage.onpointerup=e=>{const d=drag;if(!d||e.pointerId!==d.id)return;drag=null;if
     if(d.moved){const s=base();let p=simplify(d.pts.filter(Boolean));if(!draft.length&&Math.hypot(p[0][0]-s.x,p[0][1]-s.z)<2)p=p.slice(1);draft.push(...p);commitRun()}
     else{draft.push(d.pts[0]);refresh()}return}
   if(d.moved){if(d.kind!=='turn')refresh();return}
-  if(d.kind==='dot'){if(!d.fresh){dot=dot===d.h?-1:d.h;refresh()}return}
-  if(d.kind==='turn'){who=0;dot=-1;refresh()}else if(d.n){who=who===d.n?0:d.n;refresh()}};
+  if(d.kind==='chosen')return;
+  if(d.kind==='dot'||d.kind==='bend'){if(!d.fresh){dot=dot===d.h?-1:d.h;refresh()}return}
+  if(d.kind==='turn'){who=0;dot=-1;arrow=-1;refresh()}else if(d.n){who=who===d.n?0:d.n;refresh()}};
 stage.onpointercancel=()=>{drag=null;refresh()};
 
 /* ---------- Playing ---------- */
@@ -237,6 +254,10 @@ $('speed').onclick=e=>{const b=e.target.closest('button');if(b){speed=+b.dataset
 const setNext=f=>{touched=true;if(editing()){remember();f();ex.nextSet=true}else f();panels();draw()};
 $('nextOn').onclick=()=>{setNext(()=>ex.next=ex.next?0:2);if(editing()&&ex.next&&!playing)say('Press Play to see it. All lines stay visible while you edit.')};
 $('nextLess').onclick=()=>setNext(()=>ex.next=Math.max(1,ex.next-1));$('nextPlus').onclick=()=>setNext(()=>ex.next=Math.min(20,ex.next+1));
+/* The mirrored version is made from the saved one, for watching. Editing always opens the saved one. */
+function original(){const o=copy(items.get(id)?.ex||EXAMPLE);o.next=ex.next;return o}
+function setFlip(on){ex=on?Solver.flip(original()):original();flipped=on}
+$('flip').onclick=()=>{touched=true;setFlip(!flipped);t=0;refresh()};
 $('turns').onclick=()=>{turns=!turns;panels();draw()};
 $('nextBy').onchange=e=>setNext(()=>ex.nextBy=+e.target.value);
 function tick(n){const d=Math.min(.1,(n-last)/1000);last=n;if(playing&&mode!=='lib'){t+=d*speed;if(t>=S.END)t=0;draw()}requestAnimationFrame(tick)}
@@ -244,13 +265,13 @@ function tick(n){const d=Math.min(.1,(n-last)/1000);last=n;if(playing&&mode!=='l
 /* ---------- Saved exercises: shared with everyone who can open the page, or this browser only ---------- */
 const GONE='Saved exercises can’t be reached. Reload the page to try again.',items=new Map();let db=null,where='wait',saving=false; // where: wait | shared | local
 const storeNote=()=>where==='local'?'Your changes are saved in this browser only.':where==='wait'?'Loading saved exercises':where==='gone'?GONE:Team.note();
-function use(i,o){id=i;ex=copy(o.ex);rev=o.rev||null;sel=-1;who=0;tool=null;draft=[];dirty=false;undo=[];redo=[];t=0}
+function use(i,o){flipped=false;id=i;ex=copy(o.ex);rev=o.rev||null;sel=-1;who=0;tool=null;draft=[];dirty=false;undo=[];redo=[];t=0}
 function show(i){const o=items.get(i)||(i===FIRST&&{ex:EXAMPLE});if(!o)return false;use(i,o);mode='view';playing=!matchMedia('(prefers-reduced-motion:reduce)').matches;say();history.replaceState(null,'','#'+i);refresh();return true}
 function arrived(){ // the list changed
   if(mode==='lib'){say(storeNote());cards();return}
   if(editing())return;const want=location.hash.slice(1);
   if(!touched&&want&&want!==id&&items.has(want)){show(want);return}
-  const o=items.get(id);if(o&&o.rev!==rev){const keep=t;use(id,o);t=keep;refresh()}}
+  const o=items.get(id);if(o&&o.rev!==rev){const keep=t,was=flipped;use(id,o);if(was)setFlip(true);t=keep;refresh()}}
 async function local(){for(const[i,o]of await Library.load())items.set(i,o);
   where='local';arrived();panels();fallback()}
 /* The exercise the page opens with may be gone. Then show another one. */

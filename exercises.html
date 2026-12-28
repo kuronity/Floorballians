@@ -12,15 +12,15 @@
 <p id="msg" role="status"></p>
 <div class="bar"><button id="play">Pause</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the exercise">
 <div class="seg" id="speed" role="group" aria-label="Speed"><button data-v="0.5">Half speed</button><button data-v="1">Real speed</button></div></div>
-<div class="bar next"><button id="nextOn" aria-pressed="false">Next actions only</button><div class="seg" id="nextMore" hidden><button id="nextLess" aria-label="Fewer actions">−</button><span><b id="nextN">2</b> <span id="nextWord">actions</span></span><button id="nextPlus" aria-label="More actions">+</button><select id="nextBy" aria-label="Starting player to show"></select></div><button id="turns" aria-pressed="false" hidden>Show rotation</button></div>
+<div class="bar next"><button id="nextOn" aria-pressed="false">Next actions only</button><div class="seg" id="nextMore" hidden><button id="nextLess" aria-label="Fewer actions">−</button><span><b id="nextN">2</b> <span id="nextWord">actions</span></span><button id="nextPlus" aria-label="More actions">+</button><select id="nextBy" aria-label="Starting player to show"></select></div><button id="turns" aria-pressed="false" hidden>Show rotation</button><button id="flip" aria-pressed="false" hidden>Mirrored version</button></div>
 <div id="tags"></div><p id="notes"></p>
 <section id="rotation" hidden><h2>Player rotation</h2><ul id="rotList"></ul></section>
-<h2>Steps</h2><ol id="steps"></ol>
+<details id="stepsBox"><summary>Steps <span id="stepCount"></span></summary><ol id="steps"></ol></details>
 <label id="notesBox" hidden>Notes for the players<textarea id="notesIn" maxlength="1200" placeholder="What to focus on, equipment, how players rotate"></textarea></label>
 <div id="tagBox" hidden><label for="tagIn">Tags</label><div id="tagsNow" class="tagBar"></div><div class="bar"><input type="text" id="tagIn" maxlength="60" placeholder="Such as passing or warm-up" autocomplete="off"><button id="tagAdd">Add tag</button></div><div id="tagsUsed" class="tagBar" hidden></div></div>
 <p class="key">Yellow dashes are passes, a solid purple line is a shot, white lines are runs and wavy white lines are runs with the ball.</p>
 </div></main>
-<section id="lib" hidden><div class="bar"><input type="search" id="find" placeholder="Search exercises" aria-label="Search exercises"><button class="main" id="new">New exercise</button><button id="down" data-a="down" hidden>Download my exercises</button></div><div id="tagBar" class="tagBar" role="group" aria-label="Filter by tag" hidden></div><div id="offer" class="offer" hidden></div><p id="libMsg" role="status"></p><div id="cards"></div></section>
+<section id="lib" hidden><div class="bar"><input type="search" id="find" placeholder="Search exercises" aria-label="Search exercises"><button class="main" id="new">New exercise</button><button id="down" data-a="saveFile" hidden>Download my exercises</button></div><div id="tagBar" class="tagBar" role="group" aria-label="Filter by tag" hidden></div><div id="offer" class="offer" hidden></div><p id="libMsg" role="status"></p><div id="cards"></div></section>
 <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
 <script src="solver.js"></script><script src="firebase-config.js"></script><script src="library.js"></script><script src="team.js"></script><script src="scene.js"></script><script src="app.js"></script>
 </body></html>
