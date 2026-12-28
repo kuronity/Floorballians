@@ -1,0 +1,18 @@
+{
+ "d6-2027-01-17": {"division": "6", "date": "2027-01-17", "time": "20:20", "opponent": "Storvreta IBK/Storvreta Ungdom", "home": false, "place": "Storvreta Sporthall"},
+ "d6-2027-01-24": {"division": "6", "date": "2027-01-24", "time": "17:30", "opponent": "Wattholma IF", "home": false, "place": "Vattholma Sporthall"},
+ "d5-2027-01-24": {"division": "5", "date": "2027-01-24", "time": "19:30", "opponent": "Alunda IBF Legends", "home": true, "place": "IFU Arena Mirva (E)"},
+ "d5-2027-01-29": {"division": "5", "date": "2027-01-29", "time": "19:30", "opponent": "Rosersberg Arlanda IBK Legends", "home": false, "place": "Ekilla Sporthall"},
+ "d6-2027-01-30": {"division": "6", "date": "2027-01-30", "time": "09:00", "opponent": "Hagunda IBF Legends", "home": true, "place": "IFU Arena DHinox (D)"},
+ "d6-2027-02-06": {"division": "6", "date": "2027-02-06", "time": "09:00", "opponent": "Stenhagens KK Legends", "home": true, "place": "IFU Arena DHinox (D)"},
+ "d5-2027-02-07": {"division": "5", "date": "2027-02-07", "time": "19:00", "opponent": "IS Saga Legends", "home": true, "place": "IFU Arena DHinox (D)"},
+ "d5-2027-02-14": {"division": "5", "date": "2027-02-14", "time": "18:45", "opponent": "Hagunda IBF U", "home": false, "place": "IFU Arena DHinox (D)"},
+ "d5-2027-02-27": {"division": "5", "date": "2027-02-27", "time": "09:30", "opponent": "Vaksala SK", "home": true, "place": "IFU Arena DHinox (D)"},
+ "d6-2027-02-28": {"division": "6", "date": "2027-02-28", "time": "18:00", "opponent": "Väddö IF", "home": true, "place": "IFU Arena Ductus (B)"},
+ "d5-2027-03-06": {"division": "5", "date": "2027-03-06", "time": "18:30", "opponent": "FBC Uppsala Herrar", "home": false, "place": "IFU Arena A"},
+ "d6-2027-03-07": {"division": "6", "date": "2027-03-07", "time": "19:15", "opponent": "Björklinge BK Legends", "home": false, "place": "IFU Arena Ductus (B)"},
+ "d6-2027-03-13": {"division": "6", "date": "2027-03-13", "time": "09:00", "opponent": "Frötuna IBF U", "home": true, "place": "IFU Arena DHinox (D)"},
+ "d5-2027-03-14": {"division": "5", "date": "2027-03-14", "time": "18:00", "opponent": "Tierp IBK", "home": true, "place": "IFU Arena Ductus (B)"},
+ "d6-2027-03-20": {"division": "6", "date": "2027-03-20", "time": "09:15", "opponent": "Almunge IK U", "home": true, "place": "IFU Arena Ductus (B)"},
+ "d5-2027-03-20": {"division": "5", "date": "2027-03-20", "time": "15:30", "opponent": "Västerlöfsta IBF", "home": false, "place": "Heby Arena"}
+}

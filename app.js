@@ -7,14 +7,14 @@ const{solve,label,clean,simplify,V,clamp}=Solver,copy=o=>JSON.parse(JSON.stringi
 gl.shadowMap.enabled=true;gl.shadowMap.type=THREE.PCFSoftShadowMap;gl.shadowMap.autoUpdate=false;
 const stage=$('stage'),FIRST='across-back-shoot';
 /* Shown until saved exercises arrive, or when there are none. */
-const EXAMPLE={name:'Across, back and shoot',notes:'',tags:[],goalie:true,full:false,next:0,nextBy:0,cones:[],
+const EXAMPLE={name:'Across, back and shoot',notes:'',tags:[],goalie:true,full:false,next:2,nextBy:0,cones:[],
   rows:[{x:-8.5,z:0,dx:0,dz:-1,players:[1,3,5,7]},{x:8.5,z:0,dx:0,dz:-1,players:[2,4,6]}],
   steps:[{by:1,act:'pass',to:2,text:'Player 1 passes across to Player 2'},
     {by:1,act:'run',path:[[-5,-.5],[-1,-1.7],[3,-5],[4.9,-11.5]],text:'Player 1 runs to the middle, then curves to the far side'},
     {by:2,act:'pass',to:3},{by:3,act:'pass',to:1},{by:1,act:'shoot'}]};
 
 let ex=copy(EXAMPLE),S=solve(ex),id=FIRST,rev=null;            // the open exercise
-let mode='view',t=0,speed=.5,playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,azim=0,last=0;
+let mode='view',t=0,speed=1,playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,azim=0,last=0;
 let sel=-1,who=0,tool=null,redraw=-1,dot=-1,mir=null,cone=-1,coneColor=0,together=false,draft=[],dirty=false,undo=[],redo=[],touched=false,turns=false;
 const editing=()=>mode==='edit';
 
@@ -139,7 +139,7 @@ $('tools').addEventListener('click',e=>{const b=e.target.closest('[data-cone]');
 let armed=null,armT;const arm=(k,f)=>{if(armed===k){armed=null;f()}else{armed=k;clearTimeout(armT);armT=setTimeout(()=>{armed=null;panels()},4000);panels()}};
 const act={
   lib(){mode='lib';playing=false;say(storeNote());panels()},back(){mode='view';say();if(rev)history.replaceState(null,'','#'+id);refresh()},
-  edit(){$('tagIn').value='';mode='edit';playing=false;sel=-1;who=0;undo=[];redo=[];const o=items.get(id)?.ex;dirty=!!o&&(o.next!==ex.next||o.nextBy!==ex.nextBy);say();refresh()},
+  edit(){$('tagIn').value='';mode='edit';playing=false;sel=-1;who=0;undo=[];redo=[];const o=items.get(id)?.ex;dirty=!!o&&(o.next!==ex.next||o.nextBy!==ex.nextBy);if(dirty)ex.nextSet=true;say();refresh()},
   copy(){ex=copy(ex);ex.name=(ex.name+' (copy)').slice(0,80);id=null;rev=null;act.edit();dirty=true;touched=true;say('This is a copy. The original stays as it is.');panels()},
   close(){if(dirty&&armed!=='close'){armed='close';say('You have unsaved changes. Press Close again to drop them.');return}
     armed=null;const o=items.get(id);if(o)use(id,o);else use(FIRST,items.get(FIRST)||{ex:EXAMPLE});mode='view';say();refresh()},
@@ -234,7 +234,7 @@ $('play').onclick=()=>{playing=!playing;touched=true;if(playing){tool=null;draft
 $('seek').oninput=e=>{playing=false;touched=true;t=e.target.value/1000*S.END;$('play').textContent='Play';draw()};
 $('speed').onclick=e=>{const b=e.target.closest('button');if(b){speed=+b.dataset.v;panels()}};
 /* Next actions only: part of the exercise when editing, a passing choice when just watching. */
-const setNext=f=>{touched=true;if(editing()){remember();f()}else f();panels();draw()};
+const setNext=f=>{touched=true;if(editing()){remember();f();ex.nextSet=true}else f();panels();draw()};
 $('nextOn').onclick=()=>{setNext(()=>ex.next=ex.next?0:2);if(editing()&&ex.next&&!playing)say('Press Play to see it. All lines stay visible while you edit.')};
 $('nextLess').onclick=()=>setNext(()=>ex.next=Math.max(1,ex.next-1));$('nextPlus').onclick=()=>setNext(()=>ex.next=Math.min(20,ex.next+1));
 $('turns').onclick=()=>{turns=!turns;panels();draw()};
@@ -283,7 +283,7 @@ function cards(){const all=Library.byName(items);if(!all.length&&where!=='wait')
   const hit=all.filter(([,o])=>Library.finds(o.ex,$('find').value,picked));Library.tagBar($('tagBar'),items,picked);
   $('cards').innerHTML=hit.map(([i,o])=>`<button data-o="${esc(i)}">${thumb(o.ex)}<b>${esc(o.ex.name)}</b><em>${Library.summary(o.ex)}</em>${Library.tagList(o.ex)}</button>`).join('')||(all.length?'<p>No exercise matches that search'+(picked.size?' and those tags':'')+'.</p>':'')}
 $('find').oninput=cards;$('cards').onclick=e=>{const b=e.target.closest('[data-o]');if(b){touched=true;show(b.dataset.o)}};
-$('new').onclick=()=>{touched=true;ex={name:'New exercise',notes:'',tags:[],goalie:true,full:false,next:0,nextBy:0,cones:[],rows:[{x:-8.5,z:0,dx:0,dz:-1,players:[1,3,5]},{x:8.5,z:0,dx:0,dz:-1,players:[2,4,6]}],steps:[]};id=null;rev=null;act.edit();$('title').focus();$('title').select()};
+$('new').onclick=()=>{touched=true;ex={name:'New exercise',notes:'',tags:[],goalie:true,full:false,next:2,nextBy:0,cones:[],rows:[{x:-8.5,z:0,dx:0,dz:-1,players:[1,3,5]},{x:8.5,z:0,dx:0,dz:-1,players:[2,4,6]}],steps:[]};id=null;rev=null;act.edit();$('title').focus();$('title').select()};
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(!h||h===id&&mode!=='lib')return;if(editing()&&dirty){say('Save or close this exercise before opening another.');return}if(h==='library')act.lib();else show(h)});
 
 /* Signing in or out changes which buttons show. */

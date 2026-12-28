@@ -72,8 +72,8 @@ let seen=Week.today();document.addEventListener('visibilitychange',()=>{const t=
 
 let follow,stop=null;week=asked();
 if(Team.on){
-  const gone=()=>say('The training days can’t be reached. Reload the page to try again.');let got=false;
-  const arrived=()=>{if(!got||!plan||!Matches.ready())return;say(note());render();Team.offer($('offer'),items)};
+  const gone=()=>say('The training days can’t be reached. Reload the page to try again.');let got=false,asking=false;
+  const arrived=()=>{if(!got||!plan||!Matches.ready())return;say(note());render();Team.offer($('offer'),items);if(Team.editor!==asking){asking=Team.editor;Matches.offer($('offerMatches'))}};
   Team.watch(msg=>{if(!Team.editor&&$('pick').open)$('pick').close();if(got&&plan)arrived();else login();if(msg)say(msg)});
   follow=()=>{stop?.();stop=null;plan=null;Matches.follow(week);render();if(!db)return;say('Loading week '+Week.number(week));
     stop=db.doc('plan/'+planDoc(week)).onSnapshot({includeMetadataChanges:true},s=>{if(s.metadata.fromCache&&!s.exists)return; // an empty week counts only once the server says so

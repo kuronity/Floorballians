@@ -6,7 +6,8 @@
                                                       to is the index of the row its players join afterwards, if set
       steps: [{by, act:'pass', to} | {by, act:'run'|'carry', path:[[x,z],...], after?} | {by, act:'shoot'}, each with optional text, with, after, lane],
       cones: [{x,z,c}]                                marker cones, c is a colour number
-      next, nextBy}                                   when playing, show only that many coming actions for one starting player
+      next, nextBy}                                   when playing, show only that many coming actions for one starting player;
+                                                      2 unless an editor chose otherwise, which nextSet:true says
    Metres. x is left/right, z runs along the rink; the main goal is at z=-16.5. A path leaves out its start,
    which is wherever the player stands by then.
 
@@ -152,7 +153,7 @@ function clean(o){const num=(v,m)=>clamp(Number.isFinite(+v)?+v:0,-m,m),str=(v,n
     if(s.after)x.after=true;else if(s.with&&s.act!=='run')x.with=true;
     if(s.lane>0)x.lane=Math.min(s.lane|0,99);
     if(s.text)x.text=str(s.text,160);return x}).filter(Boolean);
-  return{name:str(o?.name,80)||'Untitled exercise',notes:str(o?.notes,1200),tags:cleanTags(o?.tags),goalie:o?.goalie!==false,full:!!o?.full,next:clamp(o?.next|0,0,20),nextBy:o?.nextBy|0,rows,steps,
+  return{name:str(o?.name,80)||'Untitled exercise',notes:str(o?.notes,1200),tags:cleanTags(o?.tags),goalie:o?.goalie!==false,full:!!o?.full,...(o?.nextSet?{next:clamp(o.next|0,0,20),nextSet:true}:{next:2}),nextBy:o?.nextBy|0,rows,steps,
     cones:(Array.isArray(o?.cones)?o.cones:[]).slice(0,80).map(c=>({x:num(c?.x,9.7),z:num(c?.z,19.7),c:clamp(c?.c|0,0,3)}))}}
 
 /* Thin out a hand-drawn line to a few points that keep its shape. */
